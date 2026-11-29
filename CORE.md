@@ -1253,10 +1253,11 @@ member (`renderRequest` drops the viewer's membership), and the editor offers no
   `public/assets/js/member-link.js` switches in the browser, so pages with it stay cached. Invitations
   and password links (see Editor) land on `/account/?view=password&token=`, where the block shows the
   form. Sign-ups confirm their address first (`AUTH_CONFIRM_EMAIL`, on unless `false`): the link,
-  `/account/?confirm=<token>` (a day), confirms it and signs them in when nobody is signed in on that
-  browser (`confirmAddress`); with another account signed in it confirms the address, leaves that session
-  alone and says so, and a visitor already signed in as that account carries on; with it off they are
-  signed in at once.
+  `/account/?confirm=<token>` (a day), confirms it and never signs anyone in (`confirmAddress`), so a link
+  someone else sent (their own sign-up's) can't sign the visitor in as them: the account page then asks
+  them to sign in (keeping `next`); with another account signed in it confirms the address, leaves that
+  session alone and says so, and a visitor already signed in as that account carries on; with it off they
+  are signed in at once.
 - **Members screen** (`/admin/members/`, admins; `POST /api/admin/members`): members by status (waiting
   for approval first), each one's name, level, status, expiry and notes; Approve, Resend invitation (to someone invited who hasn't set a password), Send password link,
   Remove (the membership, and the account unless it edits the site), and Add a member (an existing
@@ -1858,8 +1859,10 @@ Better Auth's instance is shared between requests only once its context is ready
 ended while making it would otherwise leave sign-in failing until the Worker's instance was replaced.
 Every account has a profile, made with it (`databaseHooks`); sign-ins set `users.last_sign_in_at`.
 Failed sign-ins are limited to 10 per address and 30 per visitor in 15 minutes, and password links to 3
-per address and 20 per visitor an hour (`src/lib/auth/attempts.ts`, rows in `verifications`); over a
-limit sign-in says to try again later, and a password link request answers as usual and sends nothing.
+per address and 20 per visitor an hour (`src/lib/auth/attempts.ts`, rows in `verifications`). Each try
+is counted before the password is checked (`takeAttempt`: its row in, then the count, out again when
+over), and a right password takes it back (`attemptWorked`), so tries sent at the same time can't all pass
+the limit; share link passwords are counted the same way. Over a limit sign-in says to try again later, and a password link request answers as usual and sends nothing.
 Setting a password from a link ends the account's other sessions. Passwords are scrypt; older bcrypt ones
 (accounts brought over from a site's earlier host) are checked as such and rehashed on the next sign-in. Editors and admins sign in at `/admin/login/` (`/api/auth/login`); a password
 link (Forgot password, `/api/auth/forgot`) and an opened invitation both lead to

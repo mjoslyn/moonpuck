@@ -8,7 +8,7 @@ import { site, SITE_TZ } from '../../lib/site';
 import Admin from '../../layouts/Admin.astro';
 import { siteDb } from '../../lib/db/site';
 import { sessionUser } from '../../lib/auth';
-import { clearAttempts, overLimit, recordAttempt } from '../../lib/auth/attempts';
+import { attemptWorked, clearAttempts, takeAttempt } from '../../lib/auth/attempts';
 import { cookieFits, cookieToken, countUse, guestCookie, liveLink, passwordOpens, sharePath, subjectOf, type ShareLink } from '../../lib/share/links';
 import { previewCampaign, type CampaignPreview } from '../../lib/mailing/preview';
 import { mailOrigin } from '../../lib/mailing/contacts';
@@ -70,15 +70,15 @@ if (link) {
   if (opened) return opened;
   if (Astro.request.method === 'POST') {
     const password = String((await Astro.request.formData()).get('password') ?? '');
-    if (await overLimit('share-password', token, Astro.request)) error = 'Too many tries. Please wait a while and try again.';
+    // Counted before the password is checked, so guesses sent at once can't all pass the limit.
+    const attempt = await takeAttempt('share-password', token, Astro.request);
+    if (!attempt) error = 'Too many tries. Please wait a while and try again.';
     else if (await passwordOpens(link, password)) {
+      await attemptWorked(attempt);
       await clearAttempts('share-password', token);
       const go = await enter(link, true);
       if (go) return go;
-    } else {
-      await recordAttempt('share-password', token, Astro.request);
-      error = 'That password isn’t right.';
-    }
+    } else error = 'That password isn’t right.';
   }
   }
 } else Astro.response.status = 404;

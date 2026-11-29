@@ -54,16 +54,20 @@ export const GET: APIRoute = async ({ url, request, cache, cookies }) => {
   // The site's old URLs (src/site/render.ts redirect).
   const old = SITE_RENDER.redirect?.(url);
   if (old) return Response.redirect(new URL(old, url), 301);
-  // A member's link confirming their address signs them in here, unless another account is signed in on
-  // this browser (that stays signed in, and the account page says so), and goes on (to `next`, else the
-  // account page). A link that has expired or was used is only an error for someone not signed in.
+  // A member's link confirming their address confirms it and goes on: to `next` when that account is the
+  // one signed in on this browser, else to the account page to sign in (another account signed in stays
+  // so, and the page says so). It never signs anyone in, so a link someone else sent can't sign the
+  // visitor in as them.
   const confirm = url.searchParams.get('confirm');
   if (url.pathname === ACCOUNT_PATH && confirm) {
     const done = await confirmAddress(confirm, request);
-    if (done?.other) return redirectWith(new URL(accountUrl({ m: 'confirmed-other' }), url).toString(), []);
-    const next = new URL(safeNext(url.searchParams.get('next')) || ACCOUNT_PATH, url);
-    if (!done && !(await sessionUser(request))) next.searchParams.set('error', 'That link has expired or was already used. Sign in to get a new one.');
-    return redirectWith(next.toString(), done?.cookies ?? []);
+    const next = safeNext(url.searchParams.get('next'));
+    if (done?.self) return redirectWith(new URL(next || ACCOUNT_PATH, url).toString(), []);
+    const signedIn = await sessionUser(request);
+    if (done) return redirectWith(new URL(accountUrl({ m: signedIn ? 'confirmed-other' : 'confirmed', next: next || undefined }), url).toString(), []);
+    const back = new URL(ACCOUNT_PATH, url);
+    if (!signedIn) back.searchParams.set('error', 'That link has expired. Sign in to get a new one.');
+    return redirectWith(back.toString(), []);
   }
   // Back from a form's checkout: its confirmation or the form again, for this visitor only (never cached).
   const paid = url.searchParams.get(RETURN_PARAM);

@@ -1,8 +1,9 @@
 // Limits on sign-in tries and password links (server only): per address and per client address, counted
 // like a form's submissions, as rows in a window. Each try is a row in `verifications` (identifier
 // `attempt:<kind>:<key>`) that expires when it stops counting; Better Auth deletes expired rows whenever
-// it looks one up, and recording a try deletes expired tries. Over a limit nothing is recorded, so a key
-// never holds more rows than its limit. Addresses are kept as hashes.
+// it looks one up, and taking a try deletes expired tries. A try is counted before it is made (its row in
+// first, then the count), so tries sent at once can't all slip under the limit; over it the row comes out
+// again and nothing is recorded. Addresses are kept as hashes.
 import { createHash } from 'node:crypto';
 import { siteDb } from '../db/site';
 import { clientIp } from '../mailing/request';
@@ -28,24 +29,40 @@ function keys(kind: AttemptKind, email: string, request: Request) {
   ];
 }
 
-/** Whether the address or the visitor has used up its tries for now. */
-export async function overLimit(kind: AttemptKind, email: string, request: Request): Promise<boolean> {
-  const now = new Date().toISOString();
-  const counts = await Promise.all(keys(kind, email, request).map(async (k) => {
-    const { count, error } = await siteDb().from('verifications').select('id', { count: 'exact', head: true }).eq('identifier', k.id).gt('expires_at', now);
-    if (error) throw new Error(error.message);
-    return (count ?? 0) >= k.max;
-  }));
-  return counts.some(Boolean);
-}
+/** A try being made: its rows, counted already (`takeAttempt`), until it turns out right (`attemptWorked`). */
+export interface Attempt { ids: string[] }
 
-/** Count a try (a failed sign-in, a password link asked for). */
-export async function recordAttempt(kind: AttemptKind, email: string, request: Request): Promise<void> {
+/**
+ * Count a try before it is made (a sign-in, a password link asked for): its rows go in first, then the
+ * keys are counted with them, so tries sent at the same time all count against each other. Over a limit
+ * the rows come out again and the answer is null (refused, nothing recorded); otherwise the try stays
+ * counted until `attemptWorked` takes it back.
+ */
+export async function takeAttempt(kind: AttemptKind, email: string, request: Request): Promise<Attempt | null> {
   const db = siteDb();
   const now = new Date();
   const expires = new Date(now.getTime() + LIMITS[kind].window).toISOString();
   await db.from('verifications').delete().like('identifier', 'attempt:%').lt('expires_at', now.toISOString());
-  const { error } = await db.from('verifications').insert(keys(kind, email, request).map((k) => ({ id: crypto.randomUUID(), identifier: k.id, value: '', expires_at: expires })));
+  const rows = keys(kind, email, request).map((k) => ({ ...k, row: crypto.randomUUID() }));
+  const { error } = await db.from('verifications').insert(rows.map((k) => ({ id: k.row, identifier: k.id, value: '', expires_at: expires })));
+  if (error) throw new Error(error.message);
+  const ids = rows.map((k) => k.row);
+  const over = await Promise.all(rows.map(async (k) => {
+    const { count, error: e } = await db.from('verifications').select('id', { count: 'exact', head: true }).eq('identifier', k.id).gt('expires_at', now.toISOString());
+    if (e) throw new Error(e.message);
+    return (count ?? 0) > k.max;
+  }));
+  if (over.some(Boolean)) {
+    await attemptWorked({ ids });
+    return null;
+  }
+  return { ids };
+}
+
+/** Take back a try that turned out right (the right password): it doesn't count against anyone. */
+export async function attemptWorked(attempt: Attempt | null): Promise<void> {
+  if (!attempt?.ids.length) return;
+  const { error } = await siteDb().from('verifications').delete().in('id', attempt.ids);
   if (error) throw new Error(error.message);
 }
 
@@ -56,7 +73,5 @@ export async function clearAttempts(kind: AttemptKind, email: string): Promise<v
 
 /** A password link may be sent: under the limits, and counted. Over them the caller answers as if it was sent. */
 export async function mayAskLink(email: string, request: Request): Promise<boolean> {
-  if (await overLimit('password-link', email, request)) return false;
-  await recordAttempt('password-link', email, request);
-  return true;
+  return (await takeAttempt('password-link', email, request)) !== null;
 }

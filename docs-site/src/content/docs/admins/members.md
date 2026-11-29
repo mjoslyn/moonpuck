@@ -27,7 +27,8 @@ Open **Settings** (the gear), then **Members** under **Features**. Change what y
 - **Message for visitors who can't see members-only things**: shown in place of members-only content,
   with a sign-in link.
 
-People who sign up confirm their email address first, from a link the site emails them.
+People who sign up confirm their email address first, from a link the site emails them. The link
+confirms the address and then asks them to sign in with their password.
 
 ## The Members screen
 

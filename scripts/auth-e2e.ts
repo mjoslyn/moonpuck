@@ -110,10 +110,10 @@ try {
   r = await post('/api/members/logout', {}, memberCookie);
   ok('member signs out', !(await (await get('/api/members/me', memberCookie)).json()).signedIn);
 
-  // A sign-up's confirmation link signs them in on the account page.
+  // A sign-up's confirmation link confirms the address without signing in (sign in afterwards).
   const s = await createUser({ email: signup, name: 'Sign Up', password: 'signup-password-1' });
   r = await get(`/account/?confirm=${await confirmToken(signup)}`);
-  ok('a confirmation link confirms and signs in', cookieOf(r).includes('site.session_token') && (await userByEmail(signup))?.emailVerified === true);
+  ok('a confirmation link confirms without signing in', !cookieOf(r).includes('site.session_token') && (r.headers.get('location') ?? '').includes('m=confirmed') && (await userByEmail(signup))?.emailVerified === true);
   r = await get('/account/?confirm=not-a-token');
   ok('a bad confirmation link says so', (r.headers.get('location') ?? '').includes('error='));
   await deleteUser(s.id);

@@ -13,7 +13,7 @@ import { lazyD1 } from '../db/d1';
 import { siteDb } from '../db/site';
 import { env } from '../env';
 import { onceReady } from '../once-ready';
-import { clearAttempts, overLimit, recordAttempt } from './attempts';
+import { attemptWorked, clearAttempts, takeAttempt } from './attempts';
 
 /** The signed-in person, as the site reads them. */
 export interface AuthUser {
@@ -47,7 +47,8 @@ function makeAuth() {
         verify: ({ hash, password }) => (hash.startsWith('$2') ? bcrypt.compare(password, hash) : verifyPassword({ hash, password })),
       },
     },
-    emailVerification: { autoSignInAfterVerification: true, expiresIn: 24 * 3600 },
+    // Confirmation links never sign in (confirmAddress), so one someone else sent can't sign the visitor in as them.
+    emailVerification: { autoSignInAfterVerification: false, expiresIn: 24 * 3600 },
     user: {
       modelName: 'users',
       fields: { emailVerified: 'email_verified', createdAt: 'created_at', updatedAt: 'updated_at' },
@@ -166,24 +167,24 @@ type SignIn = { ok: true; cookies: string[]; user: AuthUser } | { ok: false; err
 
 const TOO_MANY = 'Too many tries. Please wait a while and try again later.';
 
-/** Sign in with a password: the session's cookies, or why not. Failed tries are limited per address and
- * per visitor (src/lib/auth/attempts.ts); over a limit even the right password waits. `limited` false:
- * the password was just set from a link to their inbox. */
+/** Sign in with a password: the session's cookies, or why not. Tries are limited per address and per
+ * visitor (src/lib/auth/attempts.ts), each counted before the password is checked and taken back when it
+ * is right; over a limit even the right password waits. `limited` false: the password was just set from
+ * a link to their inbox. */
 export async function signIn(email: string, password: string, request: Request, limited = true): Promise<SignIn> {
-  if (limited && (await overLimit('sign-in', email, request))) return { ok: false, error: TOO_MANY };
-  const failed = async () => {
-    await recordAttempt('sign-in', email, request);
-    return { ok: false as const, error: 'That email and password don’t match an account.' };
-  };
+  const attempt = limited ? await takeAttempt('sign-in', email, request) : null;
+  if (limited && !attempt) return { ok: false, error: TOO_MANY };
+  const failed = { ok: false as const, error: 'That email and password don’t match an account.' };
   const found = await userByEmail(email);
-  if (!found) return failed();
+  if (!found) return failed;
   const ctx = await context();
   const account = await ctx.internalAdapter.findCredentialAccount(found.id);
-  if (!account?.password || !(await ctx.password.verify({ hash: account.password, password }))) return failed();
+  if (!account?.password || !(await ctx.password.verify({ hash: account.password, password }))) return failed;
+  await attemptWorked(attempt);
   if (confirmEmail() && !found.emailVerified) return { ok: false, error: 'Confirm your email address first: use the link we sent you.', unconfirmed: found };
   if (account.password.startsWith('$2')) await ctx.internalAdapter.updatePassword(found.id, await ctx.password.hash(password));
   const res = await auth().api.signInEmail({ body: { email: found.email, password }, headers: request.headers, asResponse: true });
-  if (!res.ok) return failed();
+  if (!res.ok) return failed;
   await clearAttempts('sign-in', found.email);
   return { ok: true, cookies: cookiesOf(res), user: found };
 }
@@ -251,11 +252,10 @@ export async function changePassword(request: Request, current: string, password
   const ctx = await context();
   const account = await ctx.internalAdapter.findCredentialAccount(s.user.id);
   if (account?.password) {
-    if (await overLimit('sign-in', s.user.email, request)) return { ok: false, error: TOO_MANY };
-    if (!(await ctx.password.verify({ hash: account.password, password: current }))) {
-      await recordAttempt('sign-in', s.user.email, request);
-      return { ok: false, error: 'Your current password isn’t right.' };
-    }
+    const attempt = await takeAttempt('sign-in', s.user.email, request);
+    if (!attempt) return { ok: false, error: TOO_MANY };
+    if (!(await ctx.password.verify({ hash: account.password, password: current }))) return { ok: false, error: 'Your current password isn’t right.' };
+    await attemptWorked(attempt);
   }
   await setPassword(s.user.id, password);
   const others = (await ctx.internalAdapter.listSessions(s.user.id)).map((x) => x.token).filter((t) => t !== s.session.token);
@@ -270,12 +270,11 @@ export async function changePassword(request: Request, current: string, password
 export async function checkPassword(request: Request, password: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const s = hasSession(request) ? await auth().api.getSession({ headers: request.headers }).catch(() => null) : null;
   if (!s?.user) return { ok: false, error: 'Sign in again first.' };
-  if (await overLimit('sign-in', s.user.email, request)) return { ok: false, error: TOO_MANY };
+  const attempt = await takeAttempt('sign-in', s.user.email, request);
+  if (!attempt) return { ok: false, error: TOO_MANY };
   const account = await (await context()).internalAdapter.findCredentialAccount(s.user.id);
-  if (!account?.password || !(await (await context()).password.verify({ hash: account.password, password }))) {
-    await recordAttempt('sign-in', s.user.email, request);
-    return { ok: false, error: 'That password isn’t right.' };
-  }
+  if (!account?.password || !(await (await context()).password.verify({ hash: account.password, password }))) return { ok: false, error: 'That password isn’t right.' };
+  await attemptWorked(attempt);
   return { ok: true };
 }
 
@@ -351,21 +350,16 @@ export async function confirmToken(email: string): Promise<string> {
 }
 
 /**
- * Confirm an address from its link, or null for a bad link. It signs the account in (its cookies) only
- * when nobody else is signed in on this browser: with another account signed in, the address is confirmed
- * and that session is left alone (`other`), so a link someone sends can't sign the visitor in as them.
+ * Confirm an address from its link: the account it is for, and whether that account is the one signed in
+ * on this browser (`self`), or null for a bad or expired link. It never signs anyone in: a link is only a
+ * proof that its address is someone's, and opening one someone else sent (their own sign-up's) must not
+ * sign the visitor in as them. They sign in with their password afterwards.
  */
-export async function confirmAddress(token: string, request: Request): Promise<{ cookies: string[]; other: boolean } | null> {
+export async function confirmAddress(token: string, request: Request): Promise<{ user: AuthUser; self: boolean } | null> {
+  const payload = await verifyJWT<{ email?: unknown; updateTo?: unknown }>(token, (await context()).secret).catch(() => null);
+  const user = typeof payload?.email === 'string' && !payload.updateTo ? await userByEmail(payload.email) : null;
+  if (!user) return null;
+  if (!user.emailVerified) await updateUser(user.id, { email_verified: true });
   const current = await sessionUser(request);
-  if (current) {
-    const payload = await verifyJWT(token, (await context()).secret);
-    const user = typeof payload?.email === 'string' && !payload.updateTo ? await userByEmail(payload.email) : null;
-    if (!user) return null;
-    if (user.id !== current.id) {
-      if (!user.emailVerified) await updateUser(user.id, { email_verified: true });
-      return { cookies: [], other: true };
-    }
-  }
-  const res = await auth().api.verifyEmail({ query: { token }, headers: request.headers, asResponse: true }).catch(() => null);
-  return res && res.status < 400 ? { cookies: cookiesOf(res), other: false } : null;
+  return { user: { ...user, emailVerified: true }, self: current?.id === user.id };
 }
