@@ -2239,6 +2239,9 @@ directly (no dev server); a bug fixed gets a test beside the others of its area.
 
 `.github/workflows/check.yml` runs `npm run check`, `npm run build` (the type check doesn't parse `.astro` pages; the build does), `npm test`, the three checks above and
 `scripts/checks/private-address.ts` on every push and pull request.
+`.github/dependabot.yml` has Dependabot propose updates weekly (npm at the root and in `docs-site/`, and
+GitHub Actions), minor and patch releases grouped; a weekly scheduled Claude session reviews the week's
+changes and `npm audit` for security problems and reports them as GitHub issues labelled `security`.
 
 `scripts/safety-e2e.ts` (uploads, form limits, shared addresses, stale saves, tags, search, roles, restore as a job) and
 `scripts/sync-e2e.ts` (a sync stopped by a row made since Compare; undoing a half-finished sync; needs
