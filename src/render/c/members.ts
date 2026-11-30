@@ -7,7 +7,7 @@ import type { Env, RenderCtx, Renderer } from '../env';
 import type { Entry } from '../../lib/types';
 import { esc } from '../html';
 import { attrs, escAttr, styleDecls } from './style';
-import { safeNext } from '../../lib/members/account';
+import { cleanConfirm, safeNext } from '../../lib/members/account';
 import { ACCOUNT_PATH, MEMBERS_MESSAGE, accessOf, isActive, levelNames, mayView, memberSettings } from '../../lib/members/config';
 import { CONSENT_TEXT, mailingSettings, type MailList } from '../../lib/mailing/config';
 import { LISTS_KEY, accountEmail } from './mailing';
@@ -64,8 +64,7 @@ const MESSAGES: Record<string, string> = {
   pending: 'Thanks! Your account is waiting for approval; we’ll let you know.',
   confirm: 'Thanks! Check your email for a link to confirm your address.',
   'password-saved': 'Your password is saved.',
-  confirmed: 'Your email address is confirmed. Sign in to carry on.',
-  'confirmed-other': 'That email address is confirmed. You’re still signed in to this account: sign out to sign in with that one.',
+  'confirm-other': 'That link confirms another account’s address. Sign out, then open the link again and sign in with that account to confirm it.',
 };
 
 
@@ -107,10 +106,14 @@ const memberAccount: Renderer = (_b, env) => {
       `<form method="post" action="/api/members/logout" class="c-account__signout"><button type="submit" class="c-button__link">Sign out</button></form>`;
   } else {
     const nextInput = next ? `<input type="hidden" name="next" value="${escAttr(next)}" />` : '';
+    // From a confirmation link: signing in with the account's password confirms its address.
+    const confirming = cleanConfirm(q.get('confirming'));
+    const confirmInput = confirming ? `<input type="hidden" name="confirm" value="${escAttr(confirming)}" />` : '';
     const hp = `<div class="c-field is-hp" aria-hidden="true"><label for="member-hp">Leave this empty</label><input id="member-hp" name="_hp" type="text" tabindex="-1" autocomplete="off" /></div>`;
     body =
-      head('Sign in') +
-      form('/api/members/login', field('email', 'Email', 'email', 'email') + field('password', 'Password', 'password', 'current-password'), 'Sign in', nextInput) +
+      head(confirming ? 'Sign in to confirm your address' : 'Sign in') +
+      (confirming ? p('c-account__note', 'Sign in with the email address and password you signed up with. That confirms your address.') : '') +
+      form('/api/members/login', field('email', 'Email', 'email', 'email') + field('password', 'Password', 'password', 'current-password'), 'Sign in', nextInput + confirmInput) +
       `<details class="c-account__more"><summary>Forgot your password?</summary>${form('/api/members/forgot', field('email', 'Email', 'email', 'email').replace(/member-email/g, 'member-forgot-email'), 'Send a link')}</details>` +
       (s.signup !== 'off'
         ? `<h2 class="c-account__heading">Create an account</h2>${s.signup === 'approve' ? p('c-account__note', 'New accounts are approved by us before they become memberships.') : ''}` +

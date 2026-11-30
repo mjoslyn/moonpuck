@@ -28,7 +28,7 @@ Open **Settings** (the gear), then **Members** under **Features**. Change what y
   with a sign-in link.
 
 People who sign up confirm their email address first, from a link the site emails them. The link
-confirms the address and then asks them to sign in with their password.
+asks them to sign in with the password they signed up with, and signing in confirms the address.
 
 ## The Members screen
 

@@ -5,8 +5,8 @@ import { confirmEmailMessage, sendLink } from '../auth/mail';
 import { accountUrl } from './account';
 
 /**
- * Email a new account the link confirming its address (the account page with `?confirm=`, which signs
- * them in and goes on to `next`). Without SMTP the link is only logged on the server.
+ * Email a new account the link confirming its address (the account page with `?confirm=`, where signing
+ * in with their password confirms it and goes on to `next`). Without SMTP the link is only logged on the server.
  */
 export async function sendConfirmation(email: string, origin: string, next = ''): Promise<void> {
   const link = `${origin}${accountUrl({ confirm: await confirmToken(email), next })}`;

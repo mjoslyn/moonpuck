@@ -1,7 +1,7 @@
 // A visitor creates an account (the Member account block, when Settings > Members allows sign-ups): an
 // account and a membership at the sign-up level, active at once or waiting for an admin. Addresses are
-// confirmed by email first (AUTH_CONFIRM_EMAIL, on by default: the link signs them in on the account
-// page); otherwise they are signed in at once. The site's admin address is told of each sign-up.
+// confirmed by email first (AUTH_CONFIRM_EMAIL, on by default: the link leads to the account page, where
+// signing in with their password confirms it); otherwise they are signed in at once. The site's admin address is told of each sign-up.
 import type { APIRoute } from 'astro';
 import { serviceClient, siteDb } from '../../../lib/db/site';
 import { confirmEmail, createUser, redirectWith, signIn, userByEmail } from '../../../lib/auth';

@@ -1,8 +1,9 @@
 // Sign-in limits counted before the password is checked (src/lib/auth/attempts.ts), and confirmation
-// links that confirm an address without signing anyone in (confirmAddress in src/lib/auth).
+// links that never sign anyone in and confirm an address only with its account's password (confirmAddress,
+// signIn's `confirm` in src/lib/auth).
 import { beforeAll, describe, expect, it } from 'vitest';
 import { attemptWorked, takeAttempt } from '../src/lib/auth/attempts';
-import { confirmAddress, confirmToken, createUser, userByEmail } from '../src/lib/auth';
+import { confirmAddress, confirmToken, createUser, signIn, userByEmail } from '../src/lib/auth';
 import { siteDb } from '../src/lib/db/site';
 
 const request = (ip = '203.0.113.7') => new Request('https://example.org/api/auth/login', { method: 'POST', headers: { 'CF-Connecting-IP': ip } });
@@ -35,15 +36,33 @@ describe('attempt limits', () => {
 });
 
 describe('confirmation links', () => {
-  it('confirm the address without signing anyone in', async () => {
+  it('confirm nothing and sign nobody in when opened without the account signed in', async () => {
+    // Someone signs up with another person's address and a password of their own; that person opens the link.
     await createUser({ email: 'signup@example.org', password: 'a-long-password-1' });
     const before = await siteDb().from('sessions').select('id', { count: 'exact', head: true });
     const done = await confirmAddress(await confirmToken('signup@example.org'), new Request('https://example.org/account/'));
     expect(done?.self).toBe(false);
     expect(done && 'cookies' in done).toBe(false);
-    expect((await userByEmail('signup@example.org'))?.emailVerified).toBe(true);
+    expect((await userByEmail('signup@example.org'))?.emailVerified).toBe(false);
     const after = await siteDb().from('sessions').select('id', { count: 'exact', head: true });
     expect(after.count).toBe(before.count);
+  });
+
+  it('confirm the address when signing in with the link and the right password', async () => {
+    await createUser({ email: 'owner@example.org', password: 'a-long-password-2' });
+    const token = await confirmToken('owner@example.org');
+    const wrong = await signIn('owner@example.org', 'not-the-password', request('192.0.2.50'), true, token);
+    expect(wrong.ok).toBe(false);
+    expect((await userByEmail('owner@example.org'))?.emailVerified).toBe(false);
+    const right = await signIn('owner@example.org', 'a-long-password-2', request('192.0.2.50'), true, token);
+    expect((await userByEmail('owner@example.org'))?.emailVerified).toBe(true);
+    expect(right.ok).toBe(true);
+  });
+
+  it('confirm no other account with a link', async () => {
+    await createUser({ email: 'mine@example.org', password: 'a-long-password-3' });
+    await signIn('mine@example.org', 'a-long-password-3', request('192.0.2.51'), true, await confirmToken('someone-else@example.org'));
+    expect((await userByEmail('mine@example.org'))?.emailVerified).toBe(false);
   });
 
   it('refuse a bad link', async () => {

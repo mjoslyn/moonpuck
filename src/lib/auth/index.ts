@@ -170,8 +170,9 @@ const TOO_MANY = 'Too many tries. Please wait a while and try again later.';
 /** Sign in with a password: the session's cookies, or why not. Tries are limited per address and per
  * visitor (src/lib/auth/attempts.ts), each counted before the password is checked and taken back when it
  * is right; over a limit even the right password waits. `limited` false: the password was just set from
- * a link to their inbox. */
-export async function signIn(email: string, password: string, request: Request, limited = true): Promise<SignIn> {
+ * a link to their inbox. `confirm`: the address's confirmation link, which confirms an unconfirmed
+ * account only here, with its password: whoever holds the link and the password is its owner. */
+export async function signIn(email: string, password: string, request: Request, limited = true, confirm = ''): Promise<SignIn> {
   const attempt = limited ? await takeAttempt('sign-in', email, request) : null;
   if (limited && !attempt) return { ok: false, error: TOO_MANY };
   const failed = { ok: false as const, error: 'That email and password don’t match an account.' };
@@ -181,6 +182,10 @@ export async function signIn(email: string, password: string, request: Request, 
   const account = await ctx.internalAdapter.findCredentialAccount(found.id);
   if (!account?.password || !(await ctx.password.verify({ hash: account.password, password }))) return failed;
   await attemptWorked(attempt);
+  if (!found.emailVerified && confirm && (await confirmTokenEmail(confirm)) === found.email.toLowerCase()) {
+    await updateUser(found.id, { email_verified: true });
+    found.emailVerified = true;
+  }
   if (confirmEmail() && !found.emailVerified) return { ok: false, error: 'Confirm your email address first: use the link we sent you.', unconfirmed: found };
   if (account.password.startsWith('$2')) await ctx.internalAdapter.updatePassword(found.id, await ctx.password.hash(password));
   const res = await auth().api.signInEmail({ body: { email: found.email, password }, headers: request.headers, asResponse: true });
@@ -349,17 +354,26 @@ export async function confirmToken(email: string): Promise<string> {
   return createEmailVerificationToken(ctx.secret, email, undefined, 24 * 3600);
 }
 
+/** The address a confirmation link is for (lower case), or null for a bad or expired one. */
+export async function confirmTokenEmail(token: string): Promise<string | null> {
+  const payload = await verifyJWT<{ email?: unknown; updateTo?: unknown }>(token, (await context()).secret).catch(() => null);
+  return typeof payload?.email === 'string' && !payload.updateTo ? payload.email.trim().toLowerCase() : null;
+}
+
 /**
- * Confirm an address from its link: the account it is for, and whether that account is the one signed in
- * on this browser (`self`), or null for a bad or expired link. It never signs anyone in: a link is only a
- * proof that its address is someone's, and opening one someone else sent (their own sign-up's) must not
- * sign the visitor in as them. They sign in with their password afterwards.
+ * Open an address's confirmation link: null for a bad or expired one. The link confirms the address only
+ * when its account is the one signed in on this browser (`self`); otherwise the account page asks for its
+ * password with the link (signIn's `confirm`). A link alone proves the address is someone's, not that
+ * they made the account: someone can sign up with another person's address and a password of their own,
+ * and that person opening the link mustn't confirm an account whose password the other one knows. It
+ * never signs anyone in.
  */
 export async function confirmAddress(token: string, request: Request): Promise<{ user: AuthUser; self: boolean } | null> {
-  const payload = await verifyJWT<{ email?: unknown; updateTo?: unknown }>(token, (await context()).secret).catch(() => null);
-  const user = typeof payload?.email === 'string' && !payload.updateTo ? await userByEmail(payload.email) : null;
+  const email = await confirmTokenEmail(token);
+  const user = email ? await userByEmail(email) : null;
   if (!user) return null;
-  if (!user.emailVerified) await updateUser(user.id, { email_verified: true });
   const current = await sessionUser(request);
-  return { user: { ...user, emailVerified: true }, self: current?.id === user.id };
+  if (current?.id !== user.id) return { user, self: false };
+  if (!user.emailVerified) await updateUser(user.id, { email_verified: true });
+  return { user: { ...user, emailVerified: true }, self: true };
 }

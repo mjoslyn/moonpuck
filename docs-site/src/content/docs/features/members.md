@@ -25,8 +25,9 @@ design it yourself, with the **Member account** block on it. The links in member
 
 - Invitations and password links (an hour, once) open the form to set a password. Setting it signs the
   account out everywhere else. A signed-in member who changes it gives the current one.
-- A new account's confirmation link (a day) confirms the address, then they sign in with their password.
-  It never signs anyone in, so a link someone else sent can't sign the visitor in as them.
+- A new account's confirmation link (a day) asks them to sign in with their password, which confirms the
+  address. The link alone never signs anyone in or confirms anything, so someone who signs up with
+  another person's address can't get that account confirmed when the other person opens the link.
 
 New accounts confirm their address before they can sign in, unless `AUTH_CONFIRM_EMAIL=false`. The site sends these emails over its SMTP
 settings.

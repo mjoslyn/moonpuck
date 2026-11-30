@@ -1253,11 +1253,14 @@ member (`renderRequest` drops the viewer's membership), and the editor offers no
   `public/assets/js/member-link.js` switches in the browser, so pages with it stay cached. Invitations
   and password links (see Editor) land on `/account/?view=password&token=`, where the block shows the
   form. Sign-ups confirm their address first (`AUTH_CONFIRM_EMAIL`, on unless `false`): the link,
-  `/account/?confirm=<token>` (a day), confirms it and never signs anyone in (`confirmAddress`), so a link
-  someone else sent (their own sign-up's) can't sign the visitor in as them: the account page then asks
-  them to sign in (keeping `next`); with another account signed in it confirms the address, leaves that
-  session alone and says so, and a visitor already signed in as that account carries on; with it off they
-  are signed in at once.
+  `/account/?confirm=<token>` (a day), never signs anyone in (`confirmAddress`), so a link someone else
+  sent (their own sign-up's) can't sign the visitor in as them. It confirms the address only together with
+  the account's password: the account page (`?confirming=<token>`, keeping `next`) asks them to sign in,
+  and the login sends the token on (`signIn`'s `confirm`, `confirmTokenEmail`), so someone who signed up
+  with another person's address and a password of their own never gets that account confirmed when the
+  other person opens the link. A visitor already signed in as that account is confirmed and carries on;
+  with another account signed in nothing is confirmed and the page says to sign out first. With it off
+  they are signed in at once.
 - **Members screen** (`/admin/members/`, admins; `POST /api/admin/members`): members by status (waiting
   for approval first), each one's name, level, status, expiry and notes; Approve, Resend invitation (to someone invited who hasn't set a password), Send password link,
   Remove (the membership, and the account unless it edits the site), and Add a member (an existing

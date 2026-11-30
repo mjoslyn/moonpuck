@@ -54,17 +54,18 @@ export const GET: APIRoute = async ({ url, request, cache, cookies }) => {
   // The site's old URLs (src/site/render.ts redirect).
   const old = SITE_RENDER.redirect?.(url);
   if (old) return Response.redirect(new URL(old, url), 301);
-  // A member's link confirming their address confirms it and goes on: to `next` when that account is the
-  // one signed in on this browser, else to the account page to sign in (another account signed in stays
-  // so, and the page says so). It never signs anyone in, so a link someone else sent can't sign the
-  // visitor in as them.
+  // A member's link confirming their address. Signed in as that account, it confirms it and goes on (to
+  // `next`, else the account page). Otherwise the account page asks for the account's password with the
+  // link (`confirming`, sent with the sign-in), so only someone with both confirms it: opening a link for
+  // an account someone else made with your address confirms nothing. It never signs anyone in.
   const confirm = url.searchParams.get('confirm');
   if (url.pathname === ACCOUNT_PATH && confirm) {
     const done = await confirmAddress(confirm, request);
     const next = safeNext(url.searchParams.get('next'));
     if (done?.self) return redirectWith(new URL(next || ACCOUNT_PATH, url).toString(), []);
     const signedIn = await sessionUser(request);
-    if (done) return redirectWith(new URL(accountUrl({ m: signedIn ? 'confirmed-other' : 'confirmed', next: next || undefined }), url).toString(), []);
+    if (done && signedIn) return redirectWith(new URL(accountUrl({ m: 'confirm-other' }), url).toString(), []);
+    if (done) return redirectWith(new URL(accountUrl({ confirming: confirm, next: next || undefined }), url).toString(), []);
     const back = new URL(ACCOUNT_PATH, url);
     if (!signedIn) back.searchParams.set('error', 'That link has expired. Sign in to get a new one.');
     return redirectWith(back.toString(), []);
