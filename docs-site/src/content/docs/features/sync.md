@@ -138,5 +138,7 @@ halfway. The screen waits for it and then shows the result.
 ## Protecting a site
 
 **Protect this site from syncs** (in each copy's own Settings > Sync, `settings.site.sync_protected`) makes
-that copy refuse every sync into it, whichever copy starts it. Syncing settings never changes the
-target's protection.
+that copy refuse every sync into it, whichever copy starts it. The protected copy checks this itself, so
+nothing holding the sync secret can write to it either: the other copy can read from it, and save backups and
+snapshots on it, but not change its content, files or settings. Set what a protected copy keeps on that copy.
+Syncing settings never changes the target's protection.

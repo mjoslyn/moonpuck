@@ -1,10 +1,11 @@
 // The other copy's file calls during a sync (src/lib/sync-remote.ts): signed with the shared
-// SYNC_SECRET, on the media and sync-backups folders only. Downloads answer the file's bytes with its
+// SYNC_SECRET, on the media and sync-backups folders only; never a delete in media/, and on a copy
+// protected from syncs no upload outside sync-backups/ (`refusal`). Downloads answer the file's bytes with its
 // type and X-Sync-File; the rest answer { data, error } as the storage calls do. Not found while this
 // copy has no secret.
 import type { APIRoute } from 'astro';
 import { siteStorage } from '../../../lib/storage';
-import { SYNC_FOLDERS, sha256, verified, type FileCall } from '../../../lib/sync-remote';
+import { SYNC_FOLDERS, refusal, sha256, verified, type FileCall } from '../../../lib/sync-remote';
 
 const refuse = (message: string, status = 400) => Response.json({ data: null, error: { message, statusCode: String(status) } }, { status });
 
@@ -19,6 +20,8 @@ export const POST: APIRoute = async ({ request }) => {
     return refuse('Not a file call');
   }
   if (!SYNC_FOLDERS.includes(c.folder)) return refuse('Not a folder a sync uses');
+  const refused = await refusal({ file: c }).catch((e: Error) => `Could not check the request: ${e.message}`);
+  if (refused) return refuse(refused, 403);
   const folder = siteStorage().from(c.folder);
   const opts = (c.options ?? {}) as Record<string, any>;
   switch (c.op) {

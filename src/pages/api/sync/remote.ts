@@ -1,10 +1,11 @@
 // The other copy's queries during a sync (src/lib/sync-remote.ts): signed with the shared SYNC_SECRET,
-// run as the server on the tables a sync uses. Not found while this copy has no secret. Writes clear the
+// run as the server on the tables a sync uses; a copy protected from syncs takes reads only (`refusal`).
+// Not found while this copy has no secret. Writes clear the
 // page cache (the middleware, as for an admin's writes).
 import type { APIRoute } from 'astro';
 import type { CallSpec, QuerySpec } from '../../../lib/db/query';
 import { siteDb } from '../../../lib/db/site';
-import { allowed, verified } from '../../../lib/sync-remote';
+import { allowed, refusal, verified } from '../../../lib/sync-remote';
 
 export const POST: APIRoute = async ({ request }) => {
   const text = await request.text();
@@ -15,5 +16,7 @@ export const POST: APIRoute = async ({ request }) => {
     body = JSON.parse(text);
   } catch {}
   if (!body || !allowed(body)) return Response.json({ data: null, count: null, error: { message: 'Not a query a sync makes', code: '400' } }, { status: 400 });
+  const refused = await refusal({ body }).catch((e: Error) => `Could not check the request: ${e.message}`);
+  if (refused) return Response.json({ data: null, count: null, error: { message: refused, code: '403' } }, { status: 403 });
   return Response.json(await siteDb().run(body));
 };

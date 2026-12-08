@@ -603,7 +603,12 @@ at any depth, is refused. Its writes clear its page cache.
 - Mailing's contacts, campaigns, sends and clicks aren't synced or backed up, and a restore leaves
   them alone: a snapshot restore can't subscribe anyone again (see Mailing).
 - A site with **Protect this site from syncs** on (`settings.site.sync_protected`, set in its own Settings > Sync)
-  refuses every sync into it; settings syncs keep each copy's own protection.
+  refuses every sync into it; settings syncs keep each copy's own protection. The protected copy decides
+  itself, not only the copy starting the sync: its `/api/sync/remote` answers only reads (`refusal`,
+  `writes` in `src/lib/sync-remote.ts`; 403 otherwise) and its `/api/sync/files` takes uploads only into
+  `sync-backups/`, so the other copy can still keep backups and snapshots there but can't change its rows,
+  files or what it keeps (set that on the protected copy). Neither route deletes files in `media/`, protected
+  or not.
 
 ## Search
 

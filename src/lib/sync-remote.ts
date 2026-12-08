@@ -102,6 +102,32 @@ export function allowed(body: { query?: QuerySpec; call?: CallSpec }): boolean {
   return typeof body.call?.fn === 'string' && SYNC_FUNCTIONS.includes(body.call.fn);
 }
 
+/** Whether this copy is protected from syncs (its own settings.site.sync_protected, as `isProtected` in
+ * src/lib/sync.ts reads it). */
+async function protectedHere(): Promise<boolean> {
+  const { data, error } = await siteDb().from('settings').select('value').eq('key', 'site').maybeSingle();
+  if (error) throw new Error(error.message);
+  return !!(data?.value as any)?.sync_protected;
+}
+
+/** Whether a query or call writes (every function a sync calls does). */
+export const writes = (body: { query?: QuerySpec; call?: CallSpec }) => !body.query || body.query.action !== 'select';
+
+/**
+ * Why this copy refuses a signed query or file call, or null. The copy starting a sync checks protection
+ * too, but the receiving copy decides: a protected copy takes no writes to its tables or its media folder
+ * (only the backups and snapshots the other copy keeps there, in sync-backups/), whatever sends them. A
+ * sync never deletes stored files in media/, so nothing may through these routes.
+ */
+export async function refusal(req: { body: { query?: QuerySpec; call?: CallSpec } } | { file: FileCall }): Promise<string | null> {
+  if ('file' in req) {
+    const { op, folder } = req.file;
+    if (op === 'remove' && folder !== 'sync-backups') return 'Files in media/ are never deleted by a sync';
+    if (op !== 'upload' || folder === 'sync-backups') return null;
+  } else if (!writes(req.body)) return null;
+  return (await protectedHere()) ? 'This copy is protected from syncs' : null;
+}
+
 /** The other copy's files, through its /api/sync/files. */
 function remoteFiles(url: string, secret: string): Files {
   const call = async (c: FileCall, body?: Uint8Array | Blob): Promise<Response> => {
