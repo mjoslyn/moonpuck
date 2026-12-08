@@ -27,12 +27,12 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.129.0",
-    "@astrojs/cloudflare": "^14.4.2",
-    "@astrojs/react": "^7.0.0",
-    "@puckeditor/core": "^0.23.0",
+    "@astrojs/cloudflare": "^14.4.10",
+    "@astrojs/react": "^7.1.9",
+    "@puckeditor/core": "^0.24.2",
     "@resvg/resvg-wasm": "2.6.2",
     "@tailwindcss/vite": "^4.3.3",
-    "astro": "^7.4.1",
+    "astro": "^7.4.14",
     "aws4fetch": "^1.0.20",
     "bcryptjs": "^3.0.3",
     "better-auth": "^1.7.13",
@@ -63,6 +63,9 @@
     "tsx": "^4.23.15",
     "typescript": "5.9.3",
     "vitest": "^5.0.5",
-    "wrangler": "^4.152.0"
+    "wrangler": "^4.171.1"
+  },
+  "overrides": {
+    "happy-dom": "^21.0.4"
   }
 }
