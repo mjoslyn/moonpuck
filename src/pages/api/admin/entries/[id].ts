@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { keepTickets } from '../../../../lib/tickets/setup';
-import { addressTakenBy, eventDates, mediaIdForUrl, renderedExcerpt, renderedTitle, setEntryTerms, setEntryTags, uniqueSlug, isStale, STALE, refused } from '../../../../lib/admin/save';
+import { addressTakenBy, eventDates, mediaIdForUrl, renderedExcerpt, renderedTitle, setEntryTerms, setEntryTags, uniqueSlug, isStale, STALE, refused, takenNote } from '../../../../lib/admin/save';
 import { isPlaceholderSlug, slugify } from '../../../../lib/slug';
 import { Loader } from '../../../../lib/data';
 import { permalink } from '../../../../lib/permalink';
@@ -120,12 +120,17 @@ export const PUT: APIRoute = async ({ params, request, locals }) => {
     if (current.type === 'event' && patch.fields) patch.fields = keepTickets(patch.fields, current.fields);
     if (current.type === 'event') Object.assign(patch, eventDates(e, patch.fields ?? current.fields ?? {}));
   }
-  // A typed address another type already has at the same URL (a page and a post both live at /<slug>/),
-  // checked when the address changes and when the entry goes live.
-  const slug = patch.slug ?? current.slug;
-  if (slug !== current.slug || (status === 'publish' && current.status !== 'publish')) {
-    const holder = await addressTakenBy(db, current.type, slug, id);
-    if (holder) return new Response(`The address “${slug}” is used by ${holder}. Choose another.`, { status: 400 });
+  // An address another entry already has (of this type, or of one at the same URLs: a page and a post
+  // both live at /<slug>/), checked when the address changes and when the entry goes live: the entry
+  // takes the next free one (slug-2, slug-3...), and the editor is told whose it was.
+  let slugNote: string | undefined;
+  const asked = patch.slug ?? current.slug;
+  if (asked !== current.slug || (status === 'publish' && current.status !== 'publish')) {
+    const holder = await addressTakenBy(db, current.type, asked, id);
+    if (holder) {
+      patch.slug = await uniqueSlug(db, current.type, asked, id);
+      slugNote = takenNote(asked, holder, patch.slug);
+    }
   }
   // A published entry's address before the save, for a redirect if it changes.
   const wasLive = current.status === 'publish' ? await new Loader(db).entryById(id, false) : null;
@@ -162,7 +167,7 @@ export const PUT: APIRoute = async ({ params, request, locals }) => {
   const { error: revErr } = await recordRevision(db, { entry_id: id, title: patch.title ?? current.title, content: patch.content ?? current.content, fields: patch.fields ?? current.fields, entry: Object.keys(e).length ? e : null, action, author_id: locals.user.id, template: savedTemplate(), ...restored, ...note }, autosave);
   // The entry is saved either way; a version that couldn't be kept is said, not hidden.
   if (revErr) console.error(`entry ${id}: revision not saved: ${revErr.message}`);
-  return Response.json({ ok: true, status, pending: false, ...(patch.slug ? { slug: patch.slug } : {}), updated_at: await stamp(), templateUpdatedAt, ...(revErr ? { warning: REVISION_WARNING } : {}) });
+  return Response.json({ ok: true, status, pending: false, ...(patch.slug ? { slug: patch.slug } : {}), ...(slugNote ? { slugNote } : {}), updated_at: await stamp(), templateUpdatedAt, ...(revErr ? { warning: REVISION_WARNING } : {}) });
 };
 
 const REVISION_WARNING = 'Saved, but this version could not be added to the history.';

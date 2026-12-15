@@ -172,6 +172,9 @@ export async function addressTakenBy(db: Db, type: string, slug: string, exceptI
   return `the ${typeLabel(clash.type).toLowerCase()} “${clash.title || 'Untitled'}”${clash.status === 'trash' ? ' (in the trash)' : ''}`;
 }
 
+/** What the editor is told when an address was taken and the entry got the next free one. */
+export const takenNote = (asked: string, holder: string, given: string) => `The address “${asked}” is used by ${holder}, so this page's address is now “${given}”. Change it if you'd like another.`;
+
 /** A database refusal as words an editor can act on (the raw message stays in the log). */
 export function saveProblem(message: string): string {
   if (/UNIQUE constraint failed: entries\.(type, entries\.)?slug/i.test(message)) return 'Another entry already uses this address (slug). Choose another.';

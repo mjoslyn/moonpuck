@@ -368,7 +368,7 @@ function ExcerptWriter({ type, title, pageItems, onWrite }: { type: string; titl
   );
 }
 
-export function EntryForm({ type, id, value, onChange, templates, pageItems }: { type: string; id?: number | null; value: EntryState; onChange: (v: EntryState) => void; templates: TemplateInfo[]; pageItems?: () => any[] }) {
+export function EntryForm({ type, id, value, onChange, templates, pageItems, slugNote }: { type: string; id?: number | null; value: EntryState; onChange: (v: EntryState) => void; templates: TemplateInfo[]; pageItems?: () => any[]; slugNote?: string }) {
   const set = (patch: Partial<EntryState>) => onChange({ ...value, ...patch });
   const defs = fieldsFor(type);
   const shopIsOn = useShopOn() === true;
@@ -387,6 +387,7 @@ export function EntryForm({ type, id, value, onChange, templates, pageItems }: {
         }}
       />
       <Text title="Slug" value={value.slug} onChange={(x) => set({ slug: x.toLowerCase().replace(/[^a-z0-9-]+/g, '-') })} />
+      {slugNote && <p className="-mt-2 mb-3 rounded border border-admin-accent/40 bg-admin-accent/10 px-2 py-1.5 text-xs" role="status">{slugNote}</p>}
       {!PAGELESS_TYPES.has(type) && (
         <>
           <Select title="Template" value={value.template ?? ''} options={templates.map((t) => [t.slug, templateLabel(t)])} onChange={(x) => set({ template: x ?? null })} />

@@ -99,6 +99,7 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
   const { data: site } = await db.from('settings').select('value').eq('key', 'site').maybeSingle();
   const frontId = (site?.value as { front_page_id?: number } | null)?.front_page_id;
   const skipped: string[] = [];
+  const renamed: string[] = [];
   let changed = 0;
 
   for (const r of rows ?? []) {
@@ -133,9 +134,10 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
     if (status === 'publish') {
       const slug = String(patch.slug ?? r.slug);
       const holder = await addressTakenBy(db, r.type, slug, r.id);
+      // Another entry has it: this one takes the next free address (slug-2...), as in the editor.
       if (holder) {
-        skipped.push(`${name}: the address “${slug}” is used by ${holder}`);
-        continue;
+        patch.slug = await uniqueSlug(db, r.type, slug, r.id);
+        renamed.push(`${name} is at “${patch.slug}” (“${slug}” is used by ${holder})`);
       }
     }
     const { error: e } = await db.from('entries').update(patch).eq('id', r.id);
@@ -145,5 +147,5 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
 
   const verb = { publish: 'Published', draft: 'Moved to drafts', trash: 'Moved to the trash', restore: 'Restored', delete: 'Deleted' }[action];
   const what = `${changed} ${changed === 1 ? 'entry' : 'entries'}`;
-  return done(`${verb}: ${what}.${skipped.length ? ` Skipped: ${skipped.join('; ')}.` : ''}`);
+  return done(`${verb}: ${what}.${renamed.length ? ` New addresses: ${renamed.join('; ')}.` : ''}${skipped.length ? ` Skipped: ${skipped.join('; ')}.` : ''}`);
 };

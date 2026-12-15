@@ -118,6 +118,8 @@ export default function Editor({ entryId, template, admin = false }: EditorProps
   const [held, setHeld] = useState<Held | null>(null);
   const publishNote = useRef<string | null>(null);
   const [error, setError] = useState<string>('');
+  // Said under the Slug when a save found the address taken and gave the entry the next free one.
+  const [slugNote, setSlugNote] = useState('');
   // A template's name (its title), shown in the header and changed with Rename.
   const [templateTitle, setTemplateTitle] = useState('');
   const dataRef = useRef<Data | null>(null);
@@ -659,12 +661,16 @@ export default function Editor({ entryId, template, admin = false }: EditorProps
     if (r.status) setLiveStatus(r.status);
     if (r.updated_at) baseRef.current = r.updated_at;
     if (r.templateUpdatedAt) tplBaseRef.current = r.templateUpdatedAt;
-    // The address the server stored (a placeholder or empty one becomes one from the title).
+    // The address the server stored (a placeholder or empty one becomes one from the title; one another
+    // entry has, the next free one, with a note under the Slug saying whose it was).
+    let storedEntry = sentEntry;
     if (r.slug && stateRef.current && r.slug !== stateRef.current.slug) {
       const next = { ...stateRef.current, slug: r.slug };
       stateRef.current = next;
       setState(next);
+      storedEntry = JSON.stringify({ ...JSON.parse(sentEntry), slug: r.slug });
     }
+    if (r.slugNote) setSlugNote(String(r.slugNote));
     if (mode === 'content' && !template) setPending(r.pending ? new Date().toISOString() : null);
     // Unpublish sends no content: edits not saved before stay unsaved. Otherwise what was sent is saved,
     // and anything changed while the save ran is not.
@@ -674,7 +680,7 @@ export default function Editor({ entryId, template, admin = false }: EditorProps
     }
     else {
       savedJson.current = sentContent;
-      savedEntry.current = sentEntry;
+      savedEntry.current = storedEntry;
       setDirty(changedSince);
       if (changedSince) scheduleAutosave();
     }
@@ -684,7 +690,8 @@ export default function Editor({ entryId, template, admin = false }: EditorProps
     const time = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     const warned = r.warning ? ` ${r.warning}` : '';
     const note = warned + (detached ? ` ${detached === 1 ? 'A linked pattern whose blocks were changed was' : `${detached} linked patterns whose blocks were changed were`} saved as an ordinary copy.` : '');
-    setStatus((auto ? `Autosaved ${time}` : action === 'publish' ? `Published ${time}` : action === 'unpublish' ? `Unpublished ${time}` : action === 'draft' ? `Draft saved ${time}` : `Saved ${time}`) + note);
+    const renamed = r.slugNote ? ' · Address taken, so it has a new one: see the Slug.' : '';
+    setStatus((auto ? `Autosaved ${time}` : action === 'publish' ? `Published ${time}` : action === 'unpublish' ? `Unpublished ${time}` : action === 'draft' ? `Draft saved ${time}` : `Saved ${time}`) + note + renamed);
   };
   saveRef.current = save;
 
@@ -712,7 +719,7 @@ export default function Editor({ entryId, template, admin = false }: EditorProps
       <CommentsContext.Provider value={{ entryId: entry?.id ?? null }}>
       <RevisionsContext.Provider value={{ entryId: entry?.id ?? null, version: revisionsVersion, layout: mode === 'layout' ? templateSlug : null, canRestore: (r) => !!entry && canRestore(r), restore, share: (id) => setSharing({ revision: id }) }}>
       <A11yMarksContext.Provider value={{ save: saveA11yMarks, quiet: () => (marksOnly.current = true), gate: gated(), skipImageText: skipsImageText(settingsRef.current.site) }}>
-      <ViewContext.Provider value={{ env, chrome, sources: admin ? templateSlug : null, form: { type: entry?.type ?? '', id: entry?.id ?? null, state, setState: (v) => { stateRef.current = v; setState(v); edited(); }, templates } }}>
+      <ViewContext.Provider value={{ env, chrome, sources: admin ? templateSlug : null, form: { type: entry?.type ?? '', id: entry?.id ?? null, state, setState: (v) => { if (v.slug !== stateRef.current?.slug) setSlugNote(''); stateRef.current = v; setState(v); edited(); }, templates, slugNote } }}>
       <Puck
         config={config}
         data={initial}
@@ -1140,7 +1147,7 @@ interface ViewState {
   chrome: PuckItem[];
   /** The template's slug when the canvas marks where its blocks come from (admins), else null. */
   sources: string | null;
-  form: { type: string; id: number | null; state: EntryState | null; setState: (v: EntryState) => void; templates: TemplateInfo[] };
+  form: { type: string; id: number | null; state: EntryState | null; setState: (v: EntryState) => void; templates: TemplateInfo[]; slugNote?: string };
 }
 const ViewContext = createContext<ViewState | null>(null);
 
@@ -1154,7 +1161,7 @@ function EntryFormBridge() {
   const view = useContext(ViewContext);
   if (!view?.form.state) return null;
   const f = view.form;
-  return <EntryForm type={f.type} id={f.id} value={f.state!} onChange={f.setState} templates={f.templates} pageItems={() => getPuck().appState.data.content as any[]} />;
+  return <EntryForm type={f.type} id={f.id} value={f.state!} onChange={f.setState} templates={f.templates} slugNote={f.slugNote} pageItems={() => getPuck().appState.data.content as any[]} />;
 }
 
 /** Template around the editable content, rendered statically (header, footer, template sections). */

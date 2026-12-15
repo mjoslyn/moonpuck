@@ -234,9 +234,10 @@ A shuffled collection (`shuffle`) renders part of a pool of up to 48 entries and
 
 Addresses: types without a URL `base` (pages and posts in the example site) all live at `/<slug>/`, so
 an address is unique across them (`typesSharingAddresses`, `uniqueSlug`, which Compose's new entries use
-too; a typed address another of those types has is refused on save, and so is publishing at one,
-`addressTakenBy`, which names the entry, of the same type or one sharing its addresses, so a save
-is refused in words rather than by the database's unique constraint). Other database refusals of an
+too). A save or bulk Publish at an address another entry has (of the same type or one sharing its
+addresses, `addressTakenBy`, which names it) gives the entry the next free one (`uniqueSlug`: `-2`, `-3`...),
+as the save's `slug`, and says whose it was (`slugNote`, `takenNote`; shown under the Slug in the entry's
+settings until the Slug is changed, and listed in bulk Publish's notice). Other database refusals of an
 entry save reach the editor as plain words too (`refused`, `saveProblem` in `src/lib/admin/save.ts`; the
 raw message in the log).
 

@@ -106,8 +106,9 @@ editor.
   capitals become small letters.
 - **Two pages can't share an address.** No two entries of a kind (two events, say) have the same one, and
   some kinds share one set of addresses (on many sites, pages and posts both live at `/<address>/`). If you
-  give a page an address that another page already has, the editor doesn't save it. The top of the editor says why, for example **The address “events” is used by
-  the page “Events”. Choose another.** Change the **Slug** and save again.
+  give a page an address that another page already has, it gets the next free one (a number on the end,
+  such as `-2`), and a note under the **Slug** says why, for example **The address “events” is used by the
+  page “Events”, so this page's address is now “events-2”.** Change the **Slug** if you'd like another.
 
 ### Changing the address of a published page
 
