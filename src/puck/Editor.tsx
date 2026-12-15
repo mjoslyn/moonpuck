@@ -154,16 +154,7 @@ export default function Editor({ entryId, template, admin = false }: EditorProps
       await loader.loadMedia(e.featured_media_id ? [e.featured_media_id] : []);
       await loader.allTerms();
       const queried = { kind: 'singular' as const, entry: e, page: 1, url: new URL(settings.site?.front_page_id === e.id ? '/' : permalink(e), location.origin), isFront: settings.site?.front_page_id === e.id };
-      let tplItems: PuckItem[] = [];
-      let slug: string | null = null;
-      for (const s of templateCandidates(queried, settings.site?.templates)) {
-        const doc = await loader.template('template', s);
-        if (doc) {
-          tplItems = doc.content as PuckItem[];
-          slug = s;
-          break;
-        }
-      }
+      const { items: tplItems, slug } = await pageTemplate(loader, queried, settings);
       const media = e.featured_media_id ? loader.media.get(e.featured_media_id) : undefined;
       // Unpublished changes to a live page open instead of the live version.
       const [{ data: d }, { data: saved }] = await Promise.all([
@@ -258,6 +249,60 @@ export default function Editor({ entryId, template, admin = false }: EditorProps
   useEffect(() => {
     if (initial) rebuild().catch((err) => setError(String(err?.message ?? err)));
   }, [initial, chrome]);
+  const rebuildRef = useRef(rebuild);
+  rebuildRef.current = rebuild;
+
+  // The template around the page, its parts and patterns, read again: when the Template setting changes,
+  // and when the editor's tab comes back into view (they may have been edited and saved in another tab),
+  // so the canvas shows them without a reload. Unsaved edits to the page stay as they are.
+  const refreshing = useRef(false);
+  const refreshTemplate = useCallback(async () => {
+    if (refreshing.current || !initial) return;
+    refreshing.current = true;
+    try {
+      if (template || mode === 'layout' || !entry) return void (await rebuildRef.current());
+      const loader = new Loader(db);
+      const settings = settingsRef.current;
+      const e = { ...entry, template: stateRef.current?.template ?? entry.template };
+      const queried = { kind: 'singular' as const, entry: e, page: 1, url: new URL(settings.site?.front_page_id === e.id ? '/' : permalink(e), location.origin), isFront: settings.site?.front_page_id === e.id };
+      const { items, slug } = await pageTemplate(loader, queried, settings);
+      if (!hasContentBlock(items)) return setStatus('The template chosen has no Page content block, so this page\'s content won\'t show with it. Save and reload the page to edit its layout.');
+      const others = templateAreas(items).filter((a) => a !== MAIN_AREA);
+      if (others.join() !== areaList.join()) setStatus('The template\'s content areas have changed. Save and reload the page to edit them.');
+      setTemplateSlug(slug);
+      setChrome(items);
+    } finally {
+      refreshing.current = false;
+    }
+  }, [initial, template, mode, entry, areaList]);
+  const refreshRef = useRef(refreshTemplate);
+  refreshRef.current = refreshTemplate;
+  const chosenTemplate = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!state) return;
+    const chosen = state.template ?? null;
+    if (chosenTemplate.current !== undefined && chosenTemplate.current !== chosen) refreshRef.current().catch((err) => setError(String(err?.message ?? err)));
+    chosenTemplate.current = chosen;
+  }, [state?.template ?? null, !!state]);
+  useEffect(() => {
+    let hiddenAt = 0;
+    // Focus moving into the canvas's frame blurs the window too: that isn't leaving the editor.
+    const away = () => { if (document.activeElement?.tagName !== 'IFRAME') hiddenAt ||= Date.now(); };
+    const back = () => {
+      if (document.visibilityState !== 'visible' || !hiddenAt) return;
+      hiddenAt = 0;
+      refreshRef.current().catch(() => {});
+    };
+    const onVisibility = () => (document.visibilityState === 'hidden' ? away() : back());
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('blur', away);
+    window.addEventListener('focus', back);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('blur', away);
+      window.removeEventListener('focus', back);
+    };
+  }, []);
 
   const timer = useRef<number | undefined>(undefined);
   const lastJson = useRef('');
@@ -1143,6 +1188,15 @@ const SOURCE_BLOCK = 'cms-source';
 const SOURCE_LABELS: Record<Source['kind'], string> = { template: 'template', part: 'template part', pattern: 'pattern' };
 
 /** Where a block of the template comes from: a part, a pattern, else the template itself (globals: no link). */
+/** The template a page shows in (the first of its candidates that exists) and its blocks. */
+async function pageTemplate(loader: Loader, queried: Parameters<typeof templateCandidates>[0], settings: Record<string, any>): Promise<{ items: PuckItem[]; slug: string | null }> {
+  for (const s of templateCandidates(queried, settings.site?.templates)) {
+    const doc = await loader.template('template', s);
+    if (doc) return { items: doc.content as PuckItem[], slug: s };
+  }
+  return { items: [], slug: null };
+}
+
 function sourceOf(item: PuckItem, templateSlug: string): Source | null {
   const slug = item.props.attrs?.slug;
   if (item.type === 'part' && slug) return { kind: 'part', slug };

@@ -1245,7 +1245,8 @@ settings**. What's there depends on the kind of content.
   [Page addresses](/editors/pages-and-posts/#page-addresses).
 - **Template**: the layout around the page. **Default** uses the template chosen for this kind of
   content (by an admin, under **Settings**, **Types**). Usually leave it as it is. A template without a
-  place for the page's content shows a warning, since the page's own content wouldn't show.
+  place for the page's content shows a warning, since the page's own content wouldn't show. The page
+  shows in the new template as soon as you choose it.
 - **Excerpt**: a sentence or two summing up the page, shown in lists and search results. **Compose**
   under it has Claude write one from the page as it is now.
 - **Featured image**: the picture used for this page in lists and when it is shared.
@@ -1296,6 +1297,7 @@ The parts that appear on every page, such as the header, menu and footer, aren't
 They are in **Content**, **Templates**: **templates** (the layout of a whole page), **template parts**
 (such as the header and footer) and **patterns**. When an admin hovers over one of these in the editor,
 it is outlined, with a link (such as **Edit template part: header**) that opens it in a new tab.
+Once you save it there and come back to the page's tab, the page shows the change.
 
 Templates, parts and patterns are edited in the same editor as pages, with the same blocks. The
 differences:

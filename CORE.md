@@ -1847,6 +1847,10 @@ are offered only on those entry types. Pages whose template has no `post-content
 mode: the template document itself (a line under the editor's header says so, naming the template). In content mode the template around the page's content shows as it
 will on the site; for admins, hovering one of its blocks, a template part or a pattern outlines it with a
 link to edit that template, part or pattern in a new tab (`markSources`, `SourceLinks`; globals get none).
+The template around the page (`pageTemplate`), its parts and patterns are read again when the Template
+setting changes and when the editor's tab comes back into view (`refreshTemplate`), so edits saved in
+another tab show without a reload; a newly chosen template without a Page content block, or with other
+content areas, needs a save and reload, and the editor says so.
 
 ### Accounts
 
