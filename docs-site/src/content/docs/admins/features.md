@@ -51,3 +51,8 @@ bar. See [Donations](/admins/donations/).
 **Settings > Accessibility**: tick **Check accessibility before publishing** and save. Publishing a page
 then runs the accessibility check first, and waits if anything is left to fix (see
 [Accessibility](/editors/accessibility/#when-publishing-waits-for-the-check)).
+
+To stop the check listing text over pictures (a **Hero**, a **Cover** or a background image), tick **Skip
+the check of text over images** in the same place and save. The check can't measure that text's contrast,
+so otherwise it lists each one until someone marks it as checked. With it ticked, nobody is asked to look,
+so check such text by eye.

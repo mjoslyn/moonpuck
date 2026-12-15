@@ -37,7 +37,7 @@ import { EntryForm, type EntryState } from './entry-fields';
 import { inlinePatterns } from './patterns';
 import { PatternsPanel } from './PatternsPanel';
 import { A11yMarksContext, A11yPanel, openIssues } from './A11yPanel';
-import { publishNeedsCheck } from '../lib/a11y-gate';
+import { publishNeedsCheck, skipsImageText } from '../lib/a11y-gate';
 import ShareDialog from '../admin/ShareDialog';
 import { CommentsContext, CommentsPanel } from './CommentsPanel';
 import parse, { Element, type DOMNode } from 'html-react-parser';
@@ -561,7 +561,7 @@ export default function Editor({ entryId, template, admin = false }: EditorProps
     if (gated()) {
       setStatus('Checking accessibility…');
       const marks = (puckRef.current?.().appState.data.root?.props as Record<string, unknown> | undefined)?.a11y as Record<string, unknown> | undefined;
-      const open = await openIssues(marks);
+      const open = await openIssues(marks, skipsImageText(settingsRef.current.site));
       if (!open || open.errors + open.warnings) {
         setStatus('');
         return setHeld(open ?? { errors: 0, warnings: 0, failed: true });
@@ -711,7 +711,7 @@ export default function Editor({ entryId, template, admin = false }: EditorProps
     <EnvContext.Provider value={env}>
       <CommentsContext.Provider value={{ entryId: entry?.id ?? null }}>
       <RevisionsContext.Provider value={{ entryId: entry?.id ?? null, version: revisionsVersion, layout: mode === 'layout' ? templateSlug : null, canRestore: (r) => !!entry && canRestore(r), restore, share: (id) => setSharing({ revision: id }) }}>
-      <A11yMarksContext.Provider value={{ save: saveA11yMarks, quiet: () => (marksOnly.current = true), gate: gated() }}>
+      <A11yMarksContext.Provider value={{ save: saveA11yMarks, quiet: () => (marksOnly.current = true), gate: gated(), skipImageText: skipsImageText(settingsRef.current.site) }}>
       <ViewContext.Provider value={{ env, chrome, sources: admin ? templateSlug : null, form: { type: entry?.type ?? '', id: entry?.id ?? null, state, setState: (v) => { stateRef.current = v; setState(v); edited(); }, templates } }}>
       <Puck
         config={config}

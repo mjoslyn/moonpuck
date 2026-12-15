@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { keepTickets } from '../../../../lib/tickets/setup';
-import { addressTakenBy, eventDates, mediaIdForUrl, renderedExcerpt, renderedTitle, setEntryTerms, setEntryTags, uniqueSlug, isStale, STALE } from '../../../../lib/admin/save';
+import { addressTakenBy, eventDates, mediaIdForUrl, renderedExcerpt, renderedTitle, setEntryTerms, setEntryTags, uniqueSlug, isStale, STALE, refused } from '../../../../lib/admin/save';
 import { isPlaceholderSlug, slugify } from '../../../../lib/slug';
 import { Loader } from '../../../../lib/data';
 import { permalink } from '../../../../lib/permalink';
@@ -56,19 +56,19 @@ export const PUT: APIRoute = async ({ params, request, locals }) => {
   if (body.template && isStale(body.templateBase, (await db.from('templates').select('updated_at').eq('kind', body.template.kind).eq('slug', body.template.slug).maybeSingle()).data?.updated_at)) return new Response(STALE, { status: 409 });
   const stamp = async () => (await db.from('entries').select('updated_at').eq('id', id).single()).data?.updated_at;
   const { data: kept, error: draftErr } = await db.from('entry_drafts').select('draft').eq('entry_id', id).maybeSingle();
-  if (draftErr) return new Response(draftErr.message, { status: 400 });
+  if (draftErr) return refused(draftErr.message);
   const pending = (kept?.draft ?? null) as { content?: any; entry?: any } | null;
 
   if (action === 'discard') {
     const { error } = await db.from('entry_drafts').delete().eq('entry_id', id).then((r) => (r.error ? r : db.from('entries').update({ draft_saved_at: null }).eq('id', id)));
-    return error ? new Response(error.message, { status: 400 }) : Response.json({ ok: true, status: current.status, pending: false, updated_at: await stamp() });
+    return error ? refused(error.message) : Response.json({ ok: true, status: current.status, pending: false, updated_at: await stamp() });
   }
 
   // Changes aside, while the published page stays live.
   if (action === 'draft' && current.status === 'publish') {
     const draft = { content: body.content ?? pending?.content ?? current.content, entry: body.entry ?? pending?.entry ?? null };
     const { error } = await db.from('entry_drafts').upsert({ entry_id: id, draft }).then((r) => (r.error ? r : db.from('entries').update({ draft_saved_at: new Date().toISOString() }).eq('id', id)));
-    if (error) return new Response(error.message, { status: 400 });
+    if (error) return refused(error.message);
     const { error: revErr } = await recordRevision(db, { entry_id: id, title: body.entry?.title ?? current.title, content: draft.content, fields: body.entry?.fields ?? current.fields, entry: draft.entry, action: 'draft', author_id: locals.user.id, ...restored }, autosave);
     if (revErr) console.error(`entry ${id}: revision not saved: ${revErr.message}`);
     return Response.json({ ok: true, status: 'publish', pending: true, updated_at: await stamp(), ...(revErr ? { warning: REVISION_WARNING } : {}) });
@@ -79,7 +79,7 @@ export const PUT: APIRoute = async ({ params, request, locals }) => {
     if (!body.template) return {};
     if (Array.isArray(body.template.content?.content)) body.template.content.content = uniqueAreas(body.template.content.content);
     const { data: tpl, error: tErr } = await db.from('templates').update({ content: body.template.content }).eq('kind', body.template.kind).eq('slug', body.template.slug).select('updated_at').maybeSingle();
-    return tErr ? new Response(tErr.message, { status: 400 }) : { updated_at: tpl?.updated_at };
+    return tErr ? refused(tErr.message) : { updated_at: tpl?.updated_at };
   };
 
   // Layout mode: the template as saved, kept with the page's version so it can be restored.
@@ -90,7 +90,7 @@ export const PUT: APIRoute = async ({ params, request, locals }) => {
   if (action === 'save' && body.template && pending && current.status === 'publish' && (body.entry?.status ?? 'publish') === 'publish') {
     const draft = { content: pending.content ?? current.content, entry: body.entry ?? pending.entry ?? null };
     const { error } = await db.from('entry_drafts').upsert({ entry_id: id, draft }).then((r) => (r.error ? r : db.from('entries').update({ draft_saved_at: new Date().toISOString() }).eq('id', id)));
-    if (error) return new Response(error.message, { status: 400 });
+    if (error) return refused(error.message);
     const tpl = await saveTemplate();
     if (tpl instanceof Response) return tpl;
     const { error: revErr } = await recordRevision(db, { entry_id: id, title: body.entry?.title ?? current.title, content: draft.content, fields: body.entry?.fields ?? current.fields, entry: draft.entry, action: 'draft', author_id: locals.user.id, template: savedTemplate(), ...restored }, false);
@@ -130,10 +130,10 @@ export const PUT: APIRoute = async ({ params, request, locals }) => {
   // A published entry's address before the save, for a redirect if it changes.
   const wasLive = current.status === 'publish' ? await new Loader(db).entryById(id, false) : null;
   const { error } = await db.from('entries').update(patch).eq('id', id);
-  if (error) return new Response(error.message, { status: 400 });
+  if (error) return refused(error.message);
   if (pending) {
     const { error: dropErr } = await db.from('entry_drafts').delete().eq('entry_id', id);
-    if (dropErr) return new Response(dropErr.message, { status: 400 });
+    if (dropErr) return refused(dropErr.message);
   }
   if (wasLive && status === 'publish') {
     const now = await new Loader(db).entryById(id, false);
@@ -144,7 +144,7 @@ export const PUT: APIRoute = async ({ params, request, locals }) => {
     try {
       await setEntryTags(db, id, e.tags.map(String));
     } catch (err: any) {
-      return new Response(err.message ?? String(err), { status: 400 });
+      return refused(err.message);
     }
   }
   // The type's other taxonomies, as chosen in the entry's settings.
@@ -152,7 +152,7 @@ export const PUT: APIRoute = async ({ params, request, locals }) => {
     try {
       for (const tax of taxonomiesOf(current.type)) if (Array.isArray(e.terms[tax])) await setEntryTerms(db, id, tax, e.terms[tax]);
     } catch (err: any) {
-      return new Response(err.message ?? String(err), { status: 400 });
+      return refused(err.message);
     }
   }
 

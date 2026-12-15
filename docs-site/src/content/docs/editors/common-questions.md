@@ -91,11 +91,12 @@ The editor saves a few seconds after each change, so they are almost always kept
 Templates, and pages edited as their template, don't save themselves: only **Save & apply** keeps
 changes there.
 
-### Publishing says the address is used by another page.
+### Saving says the address is used by another page.
 
-Pages and posts share addresses (both live at `/<address>/`), so two of them can't have the same one. The
-message names the page that has it, for example "The address “news” is used by the post “News”. Choose
-another." Change the **Slug** in the page's settings and publish again. The other page may be in the
+Two pages can't have the same address: two events, for example, or a page and a post (both live at
+`/<address>/`). This often happens after **Duplicate**, when the copy's **Slug** is changed to the
+original's. The message names the page that has it, for example "The address “news” is used by the post
+“News”. Choose another." Change the **Slug** in the page's settings and save again. The other page may be in the
 **Trash**: it keeps its address until someone deletes it permanently.
 
 ### I can't publish, or Publish opens a box about accessibility.

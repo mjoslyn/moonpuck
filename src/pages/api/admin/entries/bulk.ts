@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { addressTakenBy, uniqueSlug } from '../../../../lib/admin/save';
+import { addressTakenBy, uniqueSlug, refused } from '../../../../lib/admin/save';
 import { isPlaceholderSlug, slugify } from '../../../../lib/slug';
 import { publishNeedsCheck } from '../../../../lib/a11y-gate';
 
@@ -30,7 +30,7 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
   if (action === 'feature' || action === 'unfeature') {
     const on = action === 'feature';
     const { data: rows, error } = await db.from('entries').select('id, fields').in('id', ids);
-    if (error) return new Response(error.message, { status: 400 });
+    if (error) return refused(error.message);
     let n = 0;
     for (const r of rows ?? []) {
       const fields = { ...((r.fields as Record<string, unknown>) ?? {}) };
@@ -38,7 +38,7 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
       if (on) fields.featured = true;
       else delete fields.featured;
       const { error: e } = await db.from('entries').update({ fields }).eq('id', r.id);
-      if (e) return new Response(e.message, { status: 400 });
+      if (e) return refused(e.message);
       n++;
     }
     const { data: drafts } = await db.from('entry_drafts').select('entry_id, draft').in('entry_id', ids);
@@ -49,7 +49,7 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
       if (on) fields.featured = true;
       else delete fields.featured;
       const { error: e } = await db.from('entry_drafts').update({ draft: { ...(d.draft as any), entry: { ...entry, fields } } }).eq('entry_id', d.entry_id);
-      if (e) return new Response(e.message, { status: 400 });
+      if (e) return refused(e.message);
     }
     return done(`${on ? 'Marked' : 'Unmarked'} ${n} ${n === 1 ? 'entry' : 'entries'} as featured.`);
   }
@@ -59,7 +59,7 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
     const { data: term } = await db.from('terms').select('id, name, taxonomy').eq('id', termId).maybeSingle();
     if (!term) return done('Choose a term.');
     const { data: has, error: hasErr } = await db.from('entry_terms').select('entry_id').eq('term_id', term.id).in('entry_id', ids);
-    if (hasErr) return new Response(hasErr.message, { status: 400 });
+    if (hasErr) return refused(hasErr.message);
     const already = new Set((has ?? []).map((r) => r.entry_id));
     const adding = action === 'add-term';
     const affected = ids.filter((id) => (adding ? !already.has(id) : already.has(id)));
@@ -67,7 +67,7 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
       const { error: e } = adding
         ? await db.from('entry_terms').insert(affected.map((entry_id) => ({ entry_id, term_id: term.id, sort: 0 })))
         : await db.from('entry_terms').delete().eq('term_id', term.id).in('entry_id', affected);
-      if (e) return new Response(e.message, { status: 400 });
+      if (e) return refused(e.message);
     }
     const touched = new Set(affected);
     // Tags also live in unpublished changes kept aside (publishing them sets the tags): keep those in step.
@@ -80,14 +80,14 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
         const next = adding ? (tags.some((t) => t.toLowerCase() === term.name.toLowerCase()) ? tags : [...tags, term.name]) : tags.filter((t) => t.toLowerCase() !== term.name.toLowerCase());
         if (next.length === tags.length && adding === tags.includes(term.name)) continue;
         const { error: e } = await db.from('entry_drafts').update({ draft: { ...(d.draft as any), entry: { ...entry, tags: next } } }).eq('entry_id', d.entry_id);
-        if (e) return new Response(e.message, { status: 400 });
+        if (e) return refused(e.message);
         touched.add(d.entry_id);
       }
     }
     // A new version of each entry changed, so an editor with one open is asked before a save puts its terms back.
     if (touched.size) {
       const { error: e } = await db.from('entries').update({ updated_at: new Date().toISOString() }).in('id', [...touched]);
-      if (e) return new Response(e.message, { status: 400 });
+      if (e) return refused(e.message);
     }
     const n = affected.length;
     const already2 = ids.length - n;
@@ -95,7 +95,7 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
   }
 
   const { data: rows, error } = await db.from('entries').select('id, type, slug, title, status').in('id', ids);
-  if (error) return new Response(error.message, { status: 400 });
+  if (error) return refused(error.message);
   const { data: site } = await db.from('settings').select('value').eq('key', 'site').maybeSingle();
   const frontId = (site?.value as { front_page_id?: number } | null)?.front_page_id;
   const skipped: string[] = [];
@@ -106,7 +106,7 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
     if (action === 'delete') {
       if (r.status !== 'trash') continue;
       const { error: e } = await db.from('entries').delete().eq('id', r.id);
-      if (e) return new Response(e.message, { status: 400 });
+      if (e) return refused(e.message);
       changed++;
       continue;
     }
@@ -139,7 +139,7 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
       }
     }
     const { error: e } = await db.from('entries').update(patch).eq('id', r.id);
-    if (e) return new Response(e.message, { status: 400 });
+    if (e) return refused(e.message);
     changed++;
   }
 

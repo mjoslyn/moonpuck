@@ -235,7 +235,10 @@ A shuffled collection (`shuffle`) renders part of a pool of up to 48 entries and
 Addresses: types without a URL `base` (pages and posts in the example site) all live at `/<slug>/`, so
 an address is unique across them (`typesSharingAddresses`, `uniqueSlug`, which Compose's new entries use
 too; a typed address another of those types has is refused on save, and so is publishing at one,
-`addressTakenBy`).
+`addressTakenBy`, which names the entry, of the same type or one sharing its addresses, so a save
+is refused in words rather than by the database's unique constraint). Other database refusals of an
+entry save reach the editor as plain words too (`refused`, `saveProblem` in `src/lib/admin/save.ts`; the
+raw message in the log).
 
 Tags are terms of the `tag` taxonomy on any type: edited in each entry's settings (created on save,
 `setEntryTags`), filterable in collections (`query.taxQuery.tag`), listed at `/tag/<slug>/`.
@@ -1842,7 +1845,9 @@ and Publish changes on an entry of any type with a page first run the check on t
 (`openIssues`); anything left open (not fixed, nor marked as checked) holds the publish in a dialog that
 shows the problems in the A11y panel or publishes anyway with an optional reason, which Revisions keeps
 with that version (`revisions.note`: what was left open, and why). Bulk Publish skips those entries, since
-the check runs in the editor; templates' Save & apply isn't held. Blocks with `types`
+the check runs in the editor; templates' Save & apply isn't held. **Skip the check of text over images**
+(`settings.site.a11y.skip_image_text`, `skipsImageText`) leaves text over images out of the panel and the
+gate (`check`'s `skipImageText`, from the editor through `A11yMarksContext` and `openIssues`). Blocks with `types`
 are offered only on those entry types. Pages whose template has no `post-content` are edited in layout
 mode: the template document itself (a line under the editor's header says so, naming the template). In content mode the template around the page's content shows as it
 will on the site; for admins, hovering one of its blocks, a template part or a pattern outlines it with a

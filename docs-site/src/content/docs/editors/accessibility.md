@@ -78,7 +78,8 @@ the page, so try each size.
 
 ## Text over images
 
-The check always lists text over a photo as a problem until someone has looked at it. No computer can
+The check always lists text over a photo as a problem until someone has looked at it (unless an admin
+has turned this off: **Settings**, **Accessibility**, **Skip the check of text over images**). No computer can
 measure it reliably. White text may be fine over a dark sky and unreadable over a white wall in the same
 picture.
 

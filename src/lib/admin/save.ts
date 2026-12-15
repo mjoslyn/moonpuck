@@ -159,14 +159,32 @@ export async function uniqueSlug(db: Db, type: string, base: string, exceptId?: 
   return slug;
 }
 
-/** Who has `slug` as their address already: an entry of another type at the same URL, of any status
- *  (pages and posts both live at /<slug>/; within a type the database keeps slugs unique), as "the page
- *  “About”". Null when it is free. */
+/** Who has `slug` as their address already: another entry of the same type, or of a type at the same
+ *  URLs (pages and posts both live at /<slug>/), of any status, as "the page “About”" (" (in the trash)"
+ *  when it is). Null when it is free. Saves check it first, so an editor is told whose address it is
+ *  rather than the database's refusal. */
 export async function addressTakenBy(db: Db, type: string, slug: string, exceptId?: number): Promise<string | null> {
-  const others = typesSharingAddresses(type).filter((t) => t !== type);
-  if (!slug || !others.length) return null;
-  let q = db.from('entries').select('type, title').in('type', others).eq('slug', slug);
+  if (!slug) return null;
+  let q = db.from('entries').select('type, title, status').in('type', typesSharingAddresses(type)).eq('slug', slug);
   if (exceptId) q = q.neq('id', exceptId);
   const { data: clash } = await q.limit(1).maybeSingle();
-  return clash ? `the ${typeLabel(clash.type).toLowerCase()} “${clash.title}”` : null;
+  if (!clash) return null;
+  return `the ${typeLabel(clash.type).toLowerCase()} “${clash.title || 'Untitled'}”${clash.status === 'trash' ? ' (in the trash)' : ''}`;
+}
+
+/** A database refusal as words an editor can act on (the raw message stays in the log). */
+export function saveProblem(message: string): string {
+  if (/UNIQUE constraint failed: entries\.(type, entries\.)?slug/i.test(message)) return 'Another entry already uses this address (slug). Choose another.';
+  if (/UNIQUE constraint failed/i.test(message)) return 'Something with the same name or address already exists. Change it and save again.';
+  if (/FOREIGN KEY constraint failed/i.test(message)) return 'Something this refers to no longer exists (an image, a term or another entry). Reload the page and try again.';
+  if (/NOT NULL constraint failed|CHECK constraint failed/i.test(message)) return 'A required setting is missing or not valid. Check the page\'s settings and save again.';
+  if (/SQLITE_|D1_/i.test(message)) return 'The database refused the save. Try again; if it keeps happening, tell an admin.';
+  return message;
+}
+
+/** A refused save's answer: the message in an editor's words, the database's own in the log. */
+export function refused(message: string, status = 400): Response {
+  const said = saveProblem(message);
+  if (said !== message) console.error(`save refused: ${message}`);
+  return new Response(said, { status });
 }

@@ -13,7 +13,7 @@ const usePuck = createUsePuck();
 const NO_MARKS: Record<string, Mark> = {};
 
 /** Where marks are saved as they are made (the editor provides it: the entry or the template). */
-export const A11yMarksContext = createContext<{ save: (marks: Record<string, unknown>) => Promise<string | null>; quiet: () => void; gate?: boolean } | null>(null);
+export const A11yMarksContext = createContext<{ save: (marks: Record<string, unknown>) => Promise<string | null>; quiet: () => void; gate?: boolean; skipImageText?: boolean } | null>(null);
 
 /** A person's judgement of an issue: who, when, a note, and what the issue looked like then. */
 interface Mark {
@@ -145,7 +145,8 @@ function backgroundOf(el: Element): Behind {
 
 // Checks --------------------------------------------------------------------------------------
 
-function check(doc: Document): Issue[] {
+/** `skipImageText`: leave out text over images (Settings > Accessibility). */
+function check(doc: Document, skipImageText = false): Issue[] {
   const out: Issue[] = [];
   const add = (level: Level, rule: string, message: string, el: Element, sample?: string, extra: Partial<Issue> = {}) => {
     const blockId = blockOf(el);
@@ -200,6 +201,7 @@ function check(doc: Document): Issue[] {
     const need = large ? 3 : 4.5;
     const alpha = fg[3] * Number(s.opacity || 1);
     if ('image' in behind) {
+      if (skipImageText) continue;
       // Contrast over an image can't be measured: always a problem until someone checks it by eye and
       // marks it (the mark lapses when the text or the image changes).
       const block = blockOf(el) ?? 'template';
@@ -229,12 +231,12 @@ const checkedBy = (marks: Record<string, Mark>, i: Issue) => !!(i.review && i.ke
  * The canvas checked now, and what is left open given the document's marks: for the editor to run
  * before publishing. Null when the canvas isn't there to check.
  */
-export async function openIssues(marks: Record<string, unknown> | undefined): Promise<{ errors: number; warnings: number } | null> {
+export async function openIssues(marks: Record<string, unknown> | undefined, skipImageText = false): Promise<{ errors: number; warnings: number } | null> {
   // The canvas draws the latest edit on the next frame.
   await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
   const doc = canvasDoc();
   if (!doc?.body?.querySelector('[data-puck-component]')) return null;
-  const open = check(doc).filter((i) => !checkedBy((marks ?? NO_MARKS) as Record<string, Mark>, i));
+  const open = check(doc, skipImageText).filter((i) => !checkedBy((marks ?? NO_MARKS) as Record<string, Mark>, i));
   const errors = open.filter((i) => i.level === 'error').length;
   return { errors, warnings: open.length - errors };
 }
@@ -261,8 +263,8 @@ export function A11yPanel() {
 
   const run = useCallback(() => {
     const doc = canvasDoc();
-    if (doc?.body) setIssues(check(doc));
-  }, []);
+    if (doc?.body) setIssues(check(doc, !!saveMarks?.skipImageText));
+  }, [saveMarks?.skipImageText]);
 
   // Check now and whenever the canvas changes. The canvas frame is recreated when the side panels
   // change, so poll its document and size instead of observing one document.

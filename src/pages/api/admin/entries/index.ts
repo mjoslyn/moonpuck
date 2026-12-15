@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { CONTENT_TYPES } from '../../../../lib/site';
-import { renderedTitle, uniqueSlug } from '../../../../lib/admin/save';
+import { renderedTitle, uniqueSlug, refused } from '../../../../lib/admin/save';
 import { placeholderSlug, slugify } from '../../../../lib/slug';
 import { duplicateEntry } from '../../../../lib/admin/duplicate';
 
@@ -36,6 +36,6 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
     .insert({ type: def.type, title, title_rendered: renderedTitle(title), slug, status, fields, content: { root: { props: {} }, content: [], zones: {} } })
     .select('id, title, slug')
     .single();
-  if (error) return new Response(error.message, { status: 400 });
+  if (error) return refused(error.message);
   return json ? Response.json(data) : redirect(`/admin/edit/${data.id}/`, 303);
 };

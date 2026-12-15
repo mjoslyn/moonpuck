@@ -2,7 +2,7 @@
 // editor, which checks them first.
 import { describe, expect, it } from 'vitest';
 import { POST as bulk } from '../src/pages/api/admin/entries/bulk';
-import { a11ySettingsFrom, publishNeedsCheck } from '../src/lib/a11y-gate';
+import { a11ySettingsFrom, publishNeedsCheck, skipsImageText } from '../src/lib/a11y-gate';
 import { siteDb } from '../src/lib/db/site';
 import { recordRevision } from '../src/lib/admin/revisions';
 
@@ -18,6 +18,11 @@ describe('accessibility gate', () => {
   it('keeps only a known shape', () => {
     expect(a11ySettingsFrom({ block_publish: true, other: 1 })).toEqual({ block_publish: true });
     expect(a11ySettingsFrom({ block_publish: 'yes' })).toBeUndefined();
+    // Skipping text over images is kept on its own or beside the gate.
+    expect(a11ySettingsFrom({ skip_image_text: true })).toEqual({ skip_image_text: true });
+    expect(a11ySettingsFrom({ block_publish: true, skip_image_text: true })).toEqual({ block_publish: true, skip_image_text: true });
+    expect(skipsImageText({ a11y: { skip_image_text: true } })).toBe(true);
+    expect(skipsImageText({ a11y: { block_publish: true } })).toBe(false);
     expect(publishNeedsCheck({ a11y: { block_publish: true } }, 'page')).toBe(true);
     expect(publishNeedsCheck({}, 'page')).toBe(false);
   });

@@ -1,11 +1,14 @@
 // Settings > Accessibility (`settings.site.a11y`): with `block_publish` on, an entry of any type with a
 // page is published only once the editor's accessibility check, run just before, has nothing left open
 // (src/puck/A11yPanel.tsx, `openIssues`). The check runs on the page in the editor, so bulk Publish
-// can't run it and leaves those entries for the editor.
+// can't run it and leaves those entries for the editor. With `skip_image_text` the check leaves out text
+// over images, whose contrast it can't measure.
 import { PAGELESS_TYPES } from './site';
 
 export interface A11ySettings {
   block_publish?: boolean;
+  /** Leave out the check of text over images (its contrast can't be measured, so each needs a person). */
+  skip_image_text?: boolean;
 }
 
 /** Whether publishing waits for the accessibility check. */
@@ -14,5 +17,14 @@ export const a11yGate = (site: { a11y?: A11ySettings } | null | undefined) => si
 /** Whether an entry of this type has to be published from the editor (bulk Publish skips it). */
 export const publishNeedsCheck = (site: { a11y?: A11ySettings } | null | undefined, type: string) => a11yGate(site) && !PAGELESS_TYPES.has(type);
 
+/** Whether the check leaves out text over images. */
+export const skipsImageText = (site: { a11y?: A11ySettings } | null | undefined) => site?.a11y?.skip_image_text === true;
+
 /** The setting as saved: only a known shape. */
-export const a11ySettingsFrom = (v: unknown): A11ySettings | undefined => ((v as A11ySettings | null)?.block_publish === true ? { block_publish: true } : undefined);
+export const a11ySettingsFrom = (v: unknown): A11ySettings | undefined => {
+  const a = (v ?? {}) as A11ySettings;
+  const out: A11ySettings = {};
+  if (a.block_publish === true) out.block_publish = true;
+  if (a.skip_image_text === true) out.skip_image_text = true;
+  return Object.keys(out).length ? out : undefined;
+};
