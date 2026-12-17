@@ -84,6 +84,22 @@ body, on-dark, accent and card; role tokens by default), and shapes and type (`h
 between eyebrow and heading, `bodySize`/`bodyWeight`/`bodyLineHeight`, `bandPadding`, `textWidth`,
 `wideWidth`, `radius`, `buttonRadius`, `buttonCaps`; the defaults are the original house style).
 
+## A site's own guide
+
+A site documents its own features in `src/site/docs/` (Markdown or MDX pages with Starlight's frontmatter,
+`media/`, `docs.json`: `label`, `slug`, `title`, `site`, `home`, `screencastHost`). The docs (`docs-site/`)
+build with them merged in as a guide of their own, first in the guide switcher, at `/<slug>/`
+(`docs-site/site-docs.mjs`, called by its `astro.config.mjs`: pages copied into
+`docs-site/src/content/docs/<slug>/` and media into `docs-site/public/<slug>/`, each with a `.gitignore`,
+the copies listed in `docs-site/.site-docs.json` and replaced on each run; pages get `editUrl: false`
+unless they set one; `home` writes `public/_redirects` sending `/` there). So a site's copy is the core's
+docs, current with each core update, plus its own. `npm run docs:dev` (port 4322), `docs:build` and
+`docs:deploy` (`scripts/docs.mjs`; deploys with the site's `src/site/docs/wrangler.jsonc`, an assets-only
+Worker). `HELP_URL` points the admin bar's **?** at it. Screencasts for it: scenes in
+`src/site/docs/screencasts/`, recorded with `scripts/screencasts/run.ts --site` into
+`src/site/docs/media/video/` (`record`'s `outDir` and `host`). The developer docs' page: Building a site,
+A site's own guide.
+
 ## Plugins
 
 A plugin is a feature a site installs, in `src/site/plugins/<name>/`, so core updates never touch it

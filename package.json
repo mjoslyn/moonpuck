@@ -23,7 +23,10 @@
     "plugins:update": "tsx scripts/plugins.ts update",
     "plugins:list": "tsx scripts/plugins.ts list",
     "demo:words": "tsx scripts/demo-words.ts",
-    "demo": "tsx --env-file-if-exists=.env scripts/demo.ts"
+    "demo": "tsx --env-file-if-exists=.env scripts/demo.ts",
+    "docs:dev": "node scripts/docs.mjs dev",
+    "docs:build": "node scripts/docs.mjs build",
+    "docs:deploy": "node scripts/docs.mjs deploy"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.129.0",

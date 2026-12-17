@@ -3,6 +3,8 @@
 //   npx tsx --env-file=.env scripts/screencasts/run.ts [name ...]
 // Needs the dev server (http://localhost:4321) and an editor account: SCREENCAST_EDITOR_EMAIL and
 // SCREENCAST_EDITOR_PASSWORD (scripts/create-editor.ts ... editor). Output: docs-site/public/video/editors/.
+// A site's own guide's clips (run.ts --site) come from src/site/docs/screencasts/ and go to
+// src/site/docs/media/video/.
 import { chromium, type Browser, type BrowserContext, type Locator, type Page } from 'playwright';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync } from 'node:fs';
@@ -227,8 +229,16 @@ export interface SceneDef {
   run: SceneFn;
 }
 
-/** Record one scene to OUT_DIR/<name>.mp4. */
-export async function record(browser: Browser, def: SceneDef, state?: Awaited<ReturnType<typeof signedInState>>) {
+export interface RecordOptions {
+  /** Where the clip goes (default OUT_DIR). */
+  outDir?: string;
+  /** The host the window's address bar shows (default www.yoursite.org). */
+  host?: string;
+}
+
+/** Record one scene to OUT_DIR/<name>.mp4 (or the options' folder). */
+export async function record(browser: Browser, def: SceneDef, state?: Awaited<ReturnType<typeof signedInState>>,
+  { outDir = OUT_DIR, host = 'www.yoursite.org' }: RecordOptions = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'screencast-'));
   const ctx: BrowserContext = await browser.newContext({
     viewport: SIZE,
@@ -264,8 +274,8 @@ export async function record(browser: Browser, def: SceneDef, state?: Awaited<Re
   }
   const webm = readdirSync(dir).find((f) => f.endsWith('.webm'));
   if (!webm) throw new Error('no video recorded');
-  mkdirSync(OUT_DIR, { recursive: true });
-  const out = join(OUT_DIR, `${def.name}.mp4`);
+  mkdirSync(outDir, { recursive: true });
+  const out = join(outDir, `${def.name}.mp4`);
   const tmp = out + '.part.mp4';
   // The clip sits in a plain browser window, its address bar showing where the editor is; a frame per
   // address, each shown from its navigation (in clip time) to the next.
@@ -278,7 +288,7 @@ export async function record(browser: Browser, def: SceneDef, state?: Awaited<Re
   const frames: string[] = [];
   for (const [i, [, url]] of spans.entries()) {
     const file = join(dir, `frame-${i}.png`);
-    await sharp(Buffer.from(windowFrame(url))).png().toFile(file);
+    await sharp(Buffer.from(windowFrame(url, host))).png().toFile(file);
     frames.push(file);
   }
   const inputs = frames.flatMap((f) => ['-loop', '1', '-framerate', '25', '-i', f]);
@@ -310,15 +320,15 @@ const MARGIN = 32;
 const BAR = 44;
 export const FRAME = { x: MARGIN, y: MARGIN + BAR, width: SIZE.width + 2 * MARGIN, height: SIZE.height + BAR + 2 * MARGIN };
 
-/** The address as a reader would see it on their own site: www.yoursite.org instead of localhost. */
-const shown = (url: string) => {
+/** The address as a reader would see it on their own site: `host` (www.yoursite.org) instead of localhost. */
+const shown = (url: string, host: string) => {
   const u = new URL(url);
-  return 'www.yoursite.org' + u.pathname + u.search;
+  return host + u.pathname + u.search;
 };
 
 const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
-function windowFrame(url: string) {
+function windowFrame(url: string, host: string) {
   const { width: W, height: H } = FRAME;
   const w = SIZE.width;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">
@@ -329,7 +339,7 @@ function windowFrame(url: string) {
   <line x1="${MARGIN}" y1="${MARGIN + BAR - 0.5}" x2="${MARGIN + w}" y2="${MARGIN + BAR - 0.5}" stroke="#d6dbe1"/>
   ${['#ff5f57', '#febc2e', '#28c840'].map((c, i) => `<circle cx="${MARGIN + 22 + i * 20}" cy="${MARGIN + BAR / 2}" r="6" fill="${c}"/>`).join('')}
   <rect x="${MARGIN + 260}" y="${MARGIN + 9}" width="${w - 520}" height="${BAR - 18}" rx="13" fill="#fff" stroke="#d6dbe1"/>
-  <text x="${MARGIN + w / 2}" y="${MARGIN + BAR / 2 + 5}" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14" fill="#334155">${xml(shown(url))}</text>
+  <text x="${MARGIN + w / 2}" y="${MARGIN + BAR / 2 + 5}" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14" fill="#334155">${xml(shown(url, host))}</text>
 </svg>`;
 }
 

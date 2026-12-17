@@ -1,0 +1,3 @@
+# A site's own guide, copied in from ../src/site/docs/ by site-docs.mjs (each copy is listed here).
+.site-docs.json
+public/_redirects

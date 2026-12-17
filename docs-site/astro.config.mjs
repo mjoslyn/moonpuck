@@ -3,6 +3,10 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import starlightSidebarTopics from 'starlight-sidebar-topics';
+import { siteDocs } from './site-docs.mjs';
+
+// A site's own guide (../src/site/docs/, see site-docs.mjs): a topic of its own, first, when there is one.
+const site = siteDocs();
 
 const FONTS =
   'https://fonts.googleapis.com/css2?family=Roboto+Serif:ital,opsz,wdth,wght@0,8..144,50..150,300..700;1,8..144,50..150,300..700&family=Instrument+Sans:wght@400;500;600;700&display=swap';
@@ -10,7 +14,7 @@ const FONTS =
 const SHARE_ALT = 'Moonpuck, the opinionated, batteries-included CMS: everything your site needs, on Cloudflare.';
 
 export default defineConfig({
-  site: 'https://moonpuck.com',
+  site: site?.site || 'https://moonpuck.com',
   // This folder's own tsconfig: the repository's root one extends a package only the CMS installs, and
   // a build of the site alone (Workers Builds clones the whole repository) would look for it.
   vite: { tsconfig: './tsconfig.json' },
@@ -32,7 +36,7 @@ export default defineConfig({
   },
   integrations: [
     starlight({
-      title: 'moonpuck',
+      title: site?.title || 'moonpuck',
       description: 'An open source website builder for small organisations: Astro on a Cloudflare Worker, D1 and R2, the Puck editor and Compose.',
       logo: { src: './src/assets/logo.svg' },
       customCss: ['./src/styles/moonpuck.css'],
@@ -56,6 +60,9 @@ export default defineConfig({
       // Three guides, each with a sidebar of its own and a switcher above it.
       plugins: [
         starlightSidebarTopics([
+          ...(site
+            ? [{ label: site.label, link: `/${site.slug}/`, icon: 'star', items: [{ autogenerate: { directory: site.slug } }] }]
+            : []),
           {
             label: 'Editor guide',
             link: '/editors/',
