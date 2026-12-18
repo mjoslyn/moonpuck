@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { withBase } from '../docs-site/site-docs.mjs';
+import { withBase, withSiteGroup } from '../docs-site/site-docs.mjs';
 import { brandDocs } from '../src/lib/docs-brand';
 
 const load = async (guide: { slug: string; home: boolean } | null) => {
@@ -69,5 +69,15 @@ describe('brandDocs', () => {
     expect(out).toContain('favicon.svg');
     expect(out).toContain('/docs/_astro/logo.svg');
     expect(out).toContain('<title>Overview | moonpuck</title>');
+  });
+});
+
+describe('withSiteGroup', () => {
+  const group = { label: 'Site', items: [] };
+  it('puts the group just before Common questions', () => {
+    expect(withSiteGroup(['editors', 'editors/forms', 'editors/common-questions'], group, 'editors')).toEqual(['editors', 'editors/forms', group, 'editors/common-questions']);
+  });
+  it('puts it at the end without one', () => {
+    expect(withSiteGroup(['admins', 'admins/shop'], group, 'admins')).toEqual(['admins', 'admins/shop', group]);
   });
 });

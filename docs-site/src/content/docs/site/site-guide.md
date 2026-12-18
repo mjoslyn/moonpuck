@@ -6,8 +6,8 @@ sidebar:
 ---
 
 A site with features of its own (its blocks, types and endpoints) can document them for its editors in
-`src/site/docs/`. The docs here (`docs-site/`) build with those pages merged in, as a section at the top of
-the Editor guide's or the Admin guide's sidebar. The core's pages come from the core, so each core update
+`src/site/docs/`. The docs here (`docs-site/`) build with those pages merged in, as a section of the Editor
+guide's or the Admin guide's sidebar, just before its Common questions. The core's pages come from the core, so each core update
 (`npm run core:update`) brings their latest version, and the site's pages stay the site's.
 
 ## Layout

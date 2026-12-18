@@ -3,16 +3,16 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import starlightSidebarTopics from 'starlight-sidebar-topics';
-import { siteDocs } from './site-docs.mjs';
+import { guidePages, siteDocs, withSiteGroup } from './site-docs.mjs';
 
-// A site's own guide (../src/site/docs/, see site-docs.mjs): a topic of its own, first, when there is one.
+// A site's own guide (../src/site/docs/, see site-docs.mjs), when there is one.
 const site = siteDocs();
-// A guide's sidebar: its own pages, then the site's guide as a section of it when the site puts it there.
-// A site's own pages as a group at the top of the guide it names (docs.json `section`).
-const guideItems = (guide) => [
-  ...(site?.section === guide ? [{ label: site.label, items: [{ autogenerate: { directory: site.slug } }] }] : []),
-  { autogenerate: { directory: guide } },
-];
+// A guide's sidebar: its own pages, with the site's as a group just before Common questions in the guide
+// it names (docs.json `section`).
+const guideItems = (guide) =>
+  site?.section === guide
+    ? withSiteGroup(guidePages(guide), { label: site.label, items: [{ autogenerate: { directory: site.slug } }] }, guide)
+    : [{ autogenerate: { directory: guide } }];
 // Built for a site's Worker (scripts/docs.mjs site): served under /docs/ at the site's address.
 const base = process.env.DOCS_BASE || undefined;
 

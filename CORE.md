@@ -88,8 +88,9 @@ between eyebrow and heading, `bodySize`/`bodyWeight`/`bodyLineHeight`, `bandPadd
 
 A site documents its own features in `src/site/docs/` (Markdown or MDX pages with Starlight's frontmatter,
 `media/`, `docs.json`: `label`, `slug`, `section`, `title`, `home`, `screencastHost`). The docs
-(`docs-site/`) build with them merged in as a section at the top of the Editor guide's sidebar, or the
-Admin guide's (`section`: `editors` by default or `admins`; `guideItems`), at `/<slug>/`
+(`docs-site/`) build with them merged in as a section of the Editor guide's sidebar, or the Admin guide's,
+just before its Common questions (`section`: `editors` by default or `admins`; `guideItems`, `guidePages`,
+`withSiteGroup`), at `/<slug>/`
 (`docs-site/site-docs.mjs`, called by its `astro.config.mjs`: pages copied into
 `docs-site/src/content/docs/<slug>/` and media into `docs-site/public/<slug>/`, each with a `.gitignore`,
 the copies listed in `docs-site/.site-docs.json` and replaced on each run; pages get `editUrl: false`
