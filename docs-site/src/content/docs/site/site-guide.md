@@ -43,8 +43,7 @@ A page gets no "Edit page" link (it isn't in the core's repository) unless it se
 - `section`: the guide it sits in, `editors` (the default) or `admins`.
 - `title`: the docs' name in the header (default moonpuck), on moonpuck.com's kind of build; the site's own
   copy shows the site's name.
-- `home`: `/docs/` and the admin bar's **?** open the site's guide (else the Editor guide, and the Admin
-  guide for admins).
+- `home`: `/docs/` opens the site's guide (else the Editor guide).
 - `screencastHost`: the host the screencasts' address bar shows.
 
 `docs-site/site-docs.mjs` copies the pages into `docs-site/src/content/docs/<slug>/` and the media into
@@ -64,7 +63,7 @@ a deploy carries them with the site. The Worker answers `/docs/*` before its sta
 
 Anyone not signed in as an editor or admin is sent to sign in, and comes back to the page they asked for.
 `/docs/` opens on the site's guide when `docs.json` sets `home`, else the Editor guide, and the admin bar's
-**?** goes there too (`HELP_URL` and `ADMIN_HELP_URL` still override it).
+**?** goes to `/docs/` (`HELP_URL` and `ADMIN_HELP_URL` still override it).
 
 The pages are served in the site's look: its theme's colors and fonts (Settings > Theme), its icon
 (Settings > Social) in the header and the tab, and its name in the header, put in as each page is served,

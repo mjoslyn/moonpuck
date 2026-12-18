@@ -13,9 +13,9 @@ export const SITE_GUIDE: { slug: string; home: boolean } | null = guide ?? null;
 export const isDocsPath = (pathname: string): boolean =>
   SITE_GUIDE !== null && (pathname === DOCS_PATH || pathname.startsWith(`${DOCS_PATH}/`));
 
-/** Where the help button opens the docs: the site's guide when it is their home, else the Editor or Admin guide. */
-export const docsStart = (isAdmin: boolean): string | null =>
-  SITE_GUIDE ? `${DOCS_PATH}/${SITE_GUIDE.home ? SITE_GUIDE.slug : isAdmin ? 'admins' : 'editors'}/` : null;
+/** Where the help button opens the docs: /docs/, which sends on to the site's guide when it is their home,
+ *  else the Editor guide. */
+export const docsStart = (): string | null => (SITE_GUIDE ? `${DOCS_PATH}/` : null);
 
 /** The docs' file for the request, kept out of shared caches, or null when there is none (astro dev, a missing page). */
 export async function docsFile(request: Request): Promise<Response | null> {

@@ -111,8 +111,7 @@ Pages are served in the site's look (`brandDocs`, `src/lib/docs-brand.ts`): its 
 the theme's roles and fonts, put before `</head>`; the site icon (`settings.site.icons`) as the tab's icon
 and the header's logo; and the site's name as the header's title and in the tab's (read once a minute,
 `docsBrand`). They are fetched without the request's validators and served without their own.
-The admin bar's **?** opens them (`docsStart`: the site's guide when it is their home, else the Editor or
-Admin guide), unless `HELP_URL` or `ADMIN_HELP_URL` says otherwise. Under `astro dev` there are none: `npm
+The admin bar's **?** opens them at `/docs/` (`docsStart`), for editors and admins alike, unless `HELP_URL` or `ADMIN_HELP_URL` says otherwise. Under `astro dev` there are none: `npm
 run docs:dev` (port 4322). `docs:build` builds them at the root (moonpuck.com). Screencasts for it: scenes in
 `src/site/docs/screencasts/`, recorded with `scripts/screencasts/run.ts --site` into
 `src/site/docs/media/video/` (`record`'s `outDir` and `host`). The developer docs' page: Building a site,

@@ -23,14 +23,14 @@ describe('the docs at /docs/', () => {
     expect(docs.isDocsPath('/docs')).toBe(true);
     expect(docs.isDocsPath('/docs/_astro/x.css')).toBe(true);
     expect(docs.isDocsPath('/docsy/')).toBe(false);
-    expect(help.helpUrl(false)).toBe('/docs/town/');
-    expect(help.helpUrl(true)).toBe('/docs/town/');
+    expect(help.helpUrl(false)).toBe('/docs/');
+    expect(help.helpUrl(true)).toBe('/docs/');
   });
 
-  it('else open on the Editor or Admin guide', async () => {
+  it('open at /docs/ without a home guide too', async () => {
     const { help } = await load({ slug: 'town', home: false });
-    expect(help.helpUrl(false)).toBe('/docs/editors/');
-    expect(help.helpUrl(true)).toBe('/docs/admins/');
+    expect(help.helpUrl(false)).toBe('/docs/');
+    expect(help.helpUrl(true)).toBe('/docs/');
   });
 });
 
