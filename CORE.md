@@ -87,8 +87,9 @@ between eyebrow and heading, `bodySize`/`bodyWeight`/`bodyLineHeight`, `bandPadd
 ## A site's own guide
 
 A site documents its own features in `src/site/docs/` (Markdown or MDX pages with Starlight's frontmatter,
-`media/`, `docs.json`: `label`, `slug`, `title`, `home`, `screencastHost`). The docs (`docs-site/`) build
-with them merged in as a guide of their own, first in the guide switcher, at `/<slug>/`
+`media/`, `docs.json`: `label`, `slug`, `section`, `title`, `home`, `screencastHost`). The docs
+(`docs-site/`) build with them merged in as a section at the top of the Editor guide's sidebar, or the
+Admin guide's (`section`: `editors` by default or `admins`; `guideItems`), at `/<slug>/`
 (`docs-site/site-docs.mjs`, called by its `astro.config.mjs`: pages copied into
 `docs-site/src/content/docs/<slug>/` and media into `docs-site/public/<slug>/`, each with a `.gitignore`,
 the copies listed in `docs-site/.site-docs.json` and replaced on each run; pages get `editUrl: false`
@@ -104,6 +105,11 @@ files at `dist/client/docs/`. `wrangler.jsonc`'s `assets` (`binding: ASSETS`, `r
 (`isDocsPath`, `src/lib/site-docs.ts`; only while the build has a guide, `virtual:site-docs` from
 `astro.config.mjs`), sending anyone else to sign in (and back, `/api/auth/login`'s `next`), and answers with
 the file from `ASSETS` (`docsFile`: `private, max-age=300`, noindex; a missing one is the site's Not found).
+Pages are served in the site's look (`brandDocs`, `src/lib/docs-brand.ts`): its theme's head
+(`siteThemeHead`) and `DOCS_BRAND_CSS`, which maps Starlight's and the moonpuck look's custom properties onto
+the theme's roles and fonts, put before `</head>`; the site icon (`settings.site.icons`) as the tab's icon
+and the header's logo; and the site's name as the header's title and in the tab's (read once a minute,
+`docsBrand`). They are fetched without the request's validators and served without their own.
 The admin bar's **?** opens them (`docsStart`: the site's guide when it is their home, else the Editor or
 Admin guide), unless `HELP_URL` or `ADMIN_HELP_URL` says otherwise. Under `astro dev` there are none: `npm
 run docs:dev` (port 4322). `docs:build` builds them at the root (moonpuck.com). Screencasts for it: scenes in

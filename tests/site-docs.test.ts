@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { withBase } from '../docs-site/site-docs.mjs';
+import { brandDocs } from '../src/lib/docs-brand';
 
 const load = async (guide: { slug: string; home: boolean } | null) => {
   vi.resetModules();
@@ -47,5 +48,26 @@ describe('withBase', () => {
     expect(withBase('<a href="/plan/"><a href="//cdn.example.org/x"><a href="https://x.org/editors/">', '/docs', top)).toBe(
       '<a href="/plan/"><a href="//cdn.example.org/x"><a href="https://x.org/editors/">',
     );
+  });
+});
+
+describe('brandDocs', () => {
+  const page = '<html><head><title>Overview | moonpuck</title><link rel="shortcut icon" href="/docs/favicon.svg" type="image/svg+xml"/></head><body><a href="/docs/" class="site-title sl-flex x"><img class="x" alt src="/docs/_astro/logo.svg" width="34" height="34"><span class="x" translate="no">moonpuck</span></a></body></html>';
+
+  it("puts in the site's look, icon and name", () => {
+    const out = brandDocs(page, { head: '<style id="site-theme"></style>', icons: { '32': '/media/i-32.png', '192': '/media/i-192.png' }, name: 'A & B' });
+    expect(out).toContain('<style id="site-theme"></style>\n</head>');
+    expect(out).not.toContain('favicon.svg');
+    expect(out).toContain('<link rel="icon" href="/media/i-32.png" sizes="32x32"/>');
+    expect(out).toContain('src="/media/i-192.png" width="34"');
+    expect(out).toContain('translate="no">A &amp; B</span>');
+    expect(out).toContain('<title>Overview | A &amp; B</title>');
+  });
+
+  it("keeps the docs' own icon and name without the site's", () => {
+    const out = brandDocs(page, { head: '', icons: {}, name: '' });
+    expect(out).toContain('favicon.svg');
+    expect(out).toContain('/docs/_astro/logo.svg');
+    expect(out).toContain('<title>Overview | moonpuck</title>');
   });
 });

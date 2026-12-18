@@ -6,8 +6,8 @@ sidebar:
 ---
 
 A site with features of its own (its blocks, types and endpoints) can document them for its editors in
-`src/site/docs/`. The docs here (`docs-site/`) build with those pages merged in, as a guide of their own
-beside the Editor, Admin and Developers guides. The core's pages come from the core, so each core update
+`src/site/docs/`. The docs here (`docs-site/`) build with those pages merged in, as a section at the top of
+the Editor guide's or the Admin guide's sidebar. The core's pages come from the core, so each core update
 (`npm run core:update`) brings their latest version, and the site's pages stay the site's.
 
 ## Layout
@@ -30,24 +30,26 @@ A page gets no "Edit page" link (it isn't in the core's repository) unless it se
 
 ```json
 {
-  "label": "Ellicottville guide",
+  "label": "Ellicottville features",
   "slug": "ellicottville",
-  "title": "Ellicottville Chamber guide",
+  "section": "editors",
   "home": true,
   "screencastHost": "www.example.org"
 }
 ```
 
-- `label`: the guide's name in the guide switcher (default Site guide).
+- `label`: the section's name in the sidebar (default This site).
 - `slug`: its address (default `site-guide`); not one of the core's folders.
-- `title`: the docs' name in the header (default moonpuck).
+- `section`: the guide it sits in, `editors` (the default) or `admins`.
+- `title`: the docs' name in the header (default moonpuck), on moonpuck.com's kind of build; the site's own
+  copy shows the site's name.
 - `home`: `/docs/` and the admin bar's **?** open the site's guide (else the Editor guide, and the Admin
   guide for admins).
 - `screencastHost`: the host the screencasts' address bar shows.
 
 `docs-site/site-docs.mjs` copies the pages into `docs-site/src/content/docs/<slug>/` and the media into
 `docs-site/public/<slug>/` whenever the docs build or run (each with a `.gitignore` of its own), and the
-sidebar gets the topic. Without `src/site/docs/` the docs are the core's alone.
+sidebar gets the section. Without `src/site/docs/` the docs are the core's alone.
 
 ## Where they are served
 
@@ -63,6 +65,10 @@ a deploy carries them with the site. The Worker answers `/docs/*` before its sta
 Anyone not signed in as an editor or admin is sent to sign in, and comes back to the page they asked for.
 `/docs/` opens on the site's guide when `docs.json` sets `home`, else the Editor guide, and the admin bar's
 **?** goes there too (`HELP_URL` and `ADMIN_HELP_URL` still override it).
+
+The pages are served in the site's look: its theme's colors and fonts (Settings > Theme), its icon
+(Settings > Social) in the header and the tab, and its name in the header, put in as each page is served,
+so a change there shows within a few minutes, without a rebuild.
 
 The pages are written with links from the root, as on moonpuck.com (`/editors/forms/`, a video's
 `/<slug>/video/...`); the build puts `/docs` in front of the links into the docs' own folders. A link to

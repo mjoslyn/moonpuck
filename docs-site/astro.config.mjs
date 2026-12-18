@@ -7,6 +7,12 @@ import { siteDocs } from './site-docs.mjs';
 
 // A site's own guide (../src/site/docs/, see site-docs.mjs): a topic of its own, first, when there is one.
 const site = siteDocs();
+// A guide's sidebar: its own pages, then the site's guide as a section of it when the site puts it there.
+// A site's own pages as a group at the top of the guide it names (docs.json `section`).
+const guideItems = (guide) => [
+  ...(site?.section === guide ? [{ label: site.label, items: [{ autogenerate: { directory: site.slug } }] }] : []),
+  { autogenerate: { directory: guide } },
+];
 // Built for a site's Worker (scripts/docs.mjs site): served under /docs/ at the site's address.
 const base = process.env.DOCS_BASE || undefined;
 
@@ -63,20 +69,17 @@ export default defineConfig({
       // Three guides, each with a sidebar of its own and a switcher above it.
       plugins: [
         starlightSidebarTopics([
-          ...(site
-            ? [{ label: site.label, link: `/${site.slug}/`, icon: 'star', items: [{ autogenerate: { directory: site.slug } }] }]
-            : []),
           {
             label: 'Editor guide',
             link: '/editors/',
             icon: 'pencil',
-            items: [{ autogenerate: { directory: 'editors' } }],
+            items: guideItems('editors'),
           },
           {
             label: 'Admin guide',
             link: '/admins/',
             icon: 'setting',
-            items: [{ autogenerate: { directory: 'admins' } }],
+            items: guideItems('admins'),
           },
           {
             label: 'Developers',

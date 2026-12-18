@@ -1,8 +1,8 @@
 // A site's own guide, merged into these docs: the site's pages in ../src/site/docs/ (Markdown or MDX, with
-// Starlight's frontmatter) become a topic of their own beside the Editor, Admin and Developers guides, so a
-// site's copy of the docs is the core's, kept current by core updates, plus its own pages.
+// Starlight's frontmatter) become a section of the Editor guide (or the Admin guide), so a site's copy of
+// the docs is the core's, kept current by core updates, plus its own pages.
 //
-//   src/site/docs/docs.json    { "label", "slug", "title", "home", "screencastHost" } (all optional)
+//   src/site/docs/docs.json    { "label", "slug", "section", "title", "home", "screencastHost" } (all optional)
 //   src/site/docs/*.md         the pages, at /<slug>/<name>/ (index.md is /<slug>/)
 //   src/site/docs/media/       pictures and videos, served at /<slug>/...
 //
@@ -32,7 +32,11 @@ export function siteGuide(root = SITE_DOCS) {
   if (['editors', 'admins', 'docs', 'site', 'content', 'features', 'internals', 'video', 'api', '_astro', 'pagefind'].includes(slug)) {
     throw new Error(`src/site/docs/docs.json: "${slug}" is one of the core docs' own folders; choose another slug`);
   }
-  return { slug, label: settings.label || 'Site guide', title: settings.title, home: Boolean(settings.home) };
+  const section = settings.section || 'editors';
+  if (!['editors', 'admins'].includes(section)) {
+    throw new Error(`src/site/docs/docs.json: "section" is "editors" (the Editor guide) or "admins" (the Admin guide)`);
+  }
+  return { slug, section, label: settings.label || 'This site', title: settings.title, home: Boolean(settings.home) };
 }
 
 /** Copy the site's guide in place and answer its settings, or null when the site has none. */
