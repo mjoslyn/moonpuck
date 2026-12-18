@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-// @ts-expect-error a plain script of the docs site's, without types
 import { withBase } from '../docs-site/site-docs.mjs';
 
 const load = async (guide: { slug: string; home: boolean } | null) => {
