@@ -11,6 +11,13 @@ describe('admin nav', () => {
     expect(labels({ isAdmin: true, ticketsOn: true, mailOn: true, membersOn: true })).toEqual(['Content: Pages, Posts, Taxonomies, Templates', 'Compose: Page, Post, Form, Campaign, Template, Template part, Pattern', 'Media', 'Stats', 'Forms: Forms, Submissions', 'People: Users, Members, Mailing Lists, Tickets']);
   });
 
+  it('lists the content types in alphabetical order, in Content and Compose', () => {
+    const nav = adminNav({ isAdmin: false, ticketsOn: false, mailOn: false, membersOn: false, types: [{ type: 'post', label: 'Posts' }, { type: 'event', label: 'Events' }, { type: 'page', label: 'pages' }], composable: [{ type: 'post', singular: 'Post' }, { type: 'event', singular: 'Event' }] });
+    const items = (i: number) => { const n = nav[i]; return isGroup(n) ? n.items.map((x) => x.label) : []; };
+    expect(items(0).slice(0, 3)).toEqual(['Events', 'pages', 'Posts']);
+    expect(items(1).slice(0, 2)).toEqual(['Event', 'Post']);
+  });
+
   it('gives editors no admin screens, and a group of one as a link', () => {
     expect(labels({ isAdmin: false, ticketsOn: false, mailOn: false, membersOn: true }).slice(2)).toEqual(['Media', 'Stats', 'Forms: Forms, Submissions']);
     expect(labels({ isAdmin: false, ticketsOn: true, mailOn: false, membersOn: false }).at(-1)).toBe('Tickets');

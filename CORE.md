@@ -1947,9 +1947,9 @@ it makes the one-time password token.
 screens' "Invited" rows and Resend invitation.
 
 The admin bar (`src/layouts/Admin.astro`, its items from `adminNav` in `src/lib/admin/nav.ts`): a **Content**
-dropdown (each type shown, its list at `/admin/?type=<type>`, then Taxonomies, then Templates in a section
+dropdown (each type shown, in alphabetical order of their names, its list at `/admin/?type=<type>`, then Taxonomies, then Templates in a section
 of its own, `section`; the content list has no tabs of its own for the types), a **Compose** dropdown
-(each type with a page, at `/admin/compose/?type=<type>`; then Form and, while Mailing is on, Campaign;
+(each type with a page, in alphabetical order, at `/admin/compose/?type=<type>`; then Form and, while Mailing is on, Campaign;
 then Template, Template part and Pattern), Media, Stats, a **Forms** dropdown (Forms, Submissions), a **People** dropdown (Users and Members
 for admins, Mailing Lists and Tickets, each while its feature is on; a group of one shows as its link)
 Donations while it is on, and a **Shop** dropdown (Orders, Discounts, Stock, Stats) while the shop is on,

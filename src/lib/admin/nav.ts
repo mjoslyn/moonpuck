@@ -50,12 +50,16 @@ export function adminNav(o: { isAdmin: boolean; ticketsOn: boolean; mailOn: bool
       else groups.push({ label: group, items: [link] });
     }
   }
+  // Types in alphabetical order of their names, in Content and Compose alike.
+  const byName = (a: string, b: string) => a.localeCompare(b, 'en', { sensitivity: 'base' });
+  const types = [...o.types].sort((a, b) => byName(a.label, b.label));
+  const composable = [...o.composable].sort((a, b) => byName(a.singular, b.singular));
   return [
-    { label: 'Content', items: [...o.types.map((t) => ({ href: contentHref(t.type), label: t.label })), { href: contentHref('terms'), label: 'Taxonomies' }, { href: '/admin/templates/', label: 'Templates', section: true }], also: ['/admin/content', '/admin/edit'] },
+    { label: 'Content', items: [...types.map((t) => ({ href: contentHref(t.type), label: t.label })), { href: contentHref('terms'), label: 'Taxonomies' }, { href: '/admin/templates/', label: 'Templates', section: true }], also: ['/admin/content', '/admin/edit'] },
     {
       label: 'Compose',
       items: [
-        ...o.composable.map((t) => ({ href: `/admin/compose/?type=${t.type}`, label: t.singular })),
+        ...composable.map((t) => ({ href: `/admin/compose/?type=${t.type}`, label: t.singular })),
         { href: '/admin/compose/new/?kind=form', label: 'Form', section: true },
         ...(o.mailOn ? [{ href: '/admin/compose/new/?kind=campaign', label: 'Campaign' }] : []),
         { href: '/admin/compose/new/?kind=template', label: 'Template', section: true },
