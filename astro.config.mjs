@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
+import { siteGuide } from './docs-site/site-docs.mjs';
 
 /**
  * A hash of the core's and the site's scripts (public/assets/js/, src/site/public/assets/js/), names and
@@ -30,6 +31,22 @@ function assetVersion() {
   walk(path.join(root, 'src/site/public/assets/js'));
   return hash.digest('hex').slice(0, 10);
 }
+
+/**
+ * The site's own guide (src/site/docs/, docs-site/site-docs.mjs) as `virtual:site-docs`
+ * (src/lib/site-docs.ts): its slug and whether the docs open on it, or null when the site has none, so the
+ * build has no docs at /docs/.
+ * @type {import('vite').Plugin}
+ */
+const siteDocsModule = {
+  name: 'site-docs',
+  resolveId: (id) => (id === 'virtual:site-docs' ? '\0virtual:site-docs' : undefined),
+  load: (id) => {
+    if (id !== '\0virtual:site-docs') return undefined;
+    const guide = siteGuide();
+    return `export default ${JSON.stringify(guide && { slug: guide.slug, home: guide.home })};`;
+  },
+};
 
 /**
  * The version as a module of its own, `virtual:asset-version` (src/lib/asset-version.ts), not a Vite
@@ -122,5 +139,5 @@ export default defineConfig({
   security: { checkOrigin: false },
   trailingSlash: 'ignore',
   build: { format: 'directory' },
-  vite: { plugins: [tailwindcss(), assetVersionModule] },
+  vite: { plugins: [tailwindcss(), assetVersionModule, siteDocsModule] },
 });

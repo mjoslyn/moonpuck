@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": "astro dev",
-    "build": "node scripts/gen-redirects.mjs && astro build",
+    "build": "node scripts/gen-redirects.mjs && astro build && node scripts/docs.mjs site",
     "preview": "astro preview",
     "astro": "astro",
     "db:migrate": "tsx scripts/plugin-migrations.ts && wrangler d1 migrations apply DB --local",
@@ -25,8 +25,7 @@
     "demo:words": "tsx scripts/demo-words.ts",
     "demo": "tsx --env-file-if-exists=.env scripts/demo.ts",
     "docs:dev": "node scripts/docs.mjs dev",
-    "docs:build": "node scripts/docs.mjs build",
-    "docs:deploy": "node scripts/docs.mjs deploy"
+    "docs:build": "node scripts/docs.mjs build"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.129.0",

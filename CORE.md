@@ -87,15 +87,26 @@ between eyebrow and heading, `bodySize`/`bodyWeight`/`bodyLineHeight`, `bandPadd
 ## A site's own guide
 
 A site documents its own features in `src/site/docs/` (Markdown or MDX pages with Starlight's frontmatter,
-`media/`, `docs.json`: `label`, `slug`, `title`, `site`, `home`, `screencastHost`). The docs (`docs-site/`)
-build with them merged in as a guide of their own, first in the guide switcher, at `/<slug>/`
+`media/`, `docs.json`: `label`, `slug`, `title`, `home`, `screencastHost`). The docs (`docs-site/`) build
+with them merged in as a guide of their own, first in the guide switcher, at `/<slug>/`
 (`docs-site/site-docs.mjs`, called by its `astro.config.mjs`: pages copied into
 `docs-site/src/content/docs/<slug>/` and media into `docs-site/public/<slug>/`, each with a `.gitignore`,
 the copies listed in `docs-site/.site-docs.json` and replaced on each run; pages get `editUrl: false`
-unless they set one; `home` writes `public/_redirects` sending `/` there). So a site's copy is the core's
-docs, current with each core update, plus its own. `npm run docs:dev` (port 4322), `docs:build` and
-`docs:deploy` (`scripts/docs.mjs`; deploys with the site's `src/site/docs/wrangler.jsonc`, an assets-only
-Worker). `HELP_URL` points the admin bar's **?** at it. Screencasts for it: scenes in
+unless they set one). So a site's copy is the core's docs, current with each core update, plus its own.
+
+**Served by the site at `/docs/`, to its editors and admins.** For a site with a guide, `npm run build` ends
+with `node scripts/docs.mjs site`: the docs built with the base `/docs` (`DOCS_BASE`; the canonical
+address from `wrangler.jsonc`'s `SITE_URL`), the base put on the pages' own root links (`withBase`: links
+into the built folders only, so a guide's links to the site's pages stay), `/docs/` a page sending on to
+the site's guide when `home` is set, else the Editor guide, and the whole copied into the Worker's static
+files at `dist/client/docs/`. `wrangler.jsonc`'s `assets` (`binding: ASSETS`, `run_worker_first:
+["/docs/*"]`) has the Worker answer those addresses first: the middleware treats them as the admin's
+(`isDocsPath`, `src/lib/site-docs.ts`; only while the build has a guide, `virtual:site-docs` from
+`astro.config.mjs`), sending anyone else to sign in (and back, `/api/auth/login`'s `next`), and answers with
+the file from `ASSETS` (`docsFile`: `private, max-age=300`, noindex; a missing one is the site's Not found).
+The admin bar's **?** opens them (`docsStart`: the site's guide when it is their home, else the Editor or
+Admin guide), unless `HELP_URL` or `ADMIN_HELP_URL` says otherwise. Under `astro dev` there are none: `npm
+run docs:dev` (port 4322). `docs:build` builds them at the root (moonpuck.com). Screencasts for it: scenes in
 `src/site/docs/screencasts/`, recorded with `scripts/screencasts/run.ts --site` into
 `src/site/docs/media/video/` (`record`'s `outDir` and `host`). The developer docs' page: Building a site,
 A site's own guide.
@@ -1842,8 +1853,9 @@ at Stripe) are still recorded. A gift gives no membership.
 
 `/admin/` (a session, see Accounts; `profiles.role`: editor, admin, or viewer = no access). The admin bar's **?**
 opens the Editor guide for editors and the Admin guide for admins (`docs-site/src/content/docs/editors/` and
-`admins/`, published with the docs at moonpuck.com; `helpUrl`, `src/lib/help.ts`; `HELP_URL` points it
-elsewhere, such as a site's own guide, and `ADMIN_HELP_URL` points admins' somewhere else again). Editors manage content,
+`admins/`, published with the docs at moonpuck.com, or the site's own copy at `/docs/` when it has a guide
+(see A site's own guide); `helpUrl`, `src/lib/help.ts`; `HELP_URL` points it elsewhere, and
+`ADMIN_HELP_URL` points admins' somewhere else again). Editors manage content,
 templates, media, forms and compose; site settings and users (`/admin/users/`: roles, names and handles, invitations, Resend invitation for those invited who haven't set a password, signed in by a link or not, `src/lib/admin/invite.ts`; Delete, not your own account: the profile and any membership go, what they made stays with its author left empty) are
 for admins, as is the redirects API (`ADMIN_ONLY` in `src/middleware.ts`; settings writes are admin-only in the policies,
 `src/lib/db/policies.ts`; the users API checks the role itself too, since making accounts is the server's). Editors are trusted with the

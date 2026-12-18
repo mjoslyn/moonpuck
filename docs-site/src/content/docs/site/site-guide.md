@@ -33,7 +33,6 @@ A page gets no "Edit page" link (it isn't in the core's repository) unless it se
   "label": "Ellicottville guide",
   "slug": "ellicottville",
   "title": "Ellicottville Chamber guide",
-  "site": "https://help.example.org",
   "home": true,
   "screencastHost": "www.example.org"
 }
@@ -41,38 +40,42 @@ A page gets no "Edit page" link (it isn't in the core's repository) unless it se
 
 - `label`: the guide's name in the guide switcher (default Site guide).
 - `slug`: its address (default `site-guide`); not one of the core's folders.
-- `title`: the docs' name in the header (default moonpuck); `site`: the copy's address, for canonical links.
-- `home`: the copy's home page opens the site's guide.
+- `title`: the docs' name in the header (default moonpuck).
+- `home`: `/docs/` and the admin bar's **?** open the site's guide (else the Editor guide, and the Admin
+  guide for admins).
 - `screencastHost`: the host the screencasts' address bar shows.
 
 `docs-site/site-docs.mjs` copies the pages into `docs-site/src/content/docs/<slug>/` and the media into
 `docs-site/public/<slug>/` whenever the docs build or run (each with a `.gitignore` of its own), and the
 sidebar gets the topic. Without `src/site/docs/` the docs are the core's alone.
 
-## Running and deploying
+## Where they are served
+
+The site serves the docs itself, at `/docs/`, to signed-in editors and admins only. `npm run build` builds
+them after the site (`node scripts/docs.mjs site`), under that address, into the Worker's static files, so
+a deploy carries them with the site. The Worker answers `/docs/*` before its static files, which
+`wrangler.jsonc` sets:
+
+```jsonc
+"assets": { "binding": "ASSETS", "run_worker_first": ["/docs/*"] },
+```
+
+Anyone not signed in as an editor or admin is sent to sign in, and comes back to the page they asked for.
+`/docs/` opens on the site's guide when `docs.json` sets `home`, else the Editor guide, and the admin bar's
+**?** goes there too (`HELP_URL` and `ADMIN_HELP_URL` still override it).
+
+The pages are written with links from the root, as on moonpuck.com (`/editors/forms/`, a video's
+`/<slug>/video/...`); the build puts `/docs` in front of the links into the docs' own folders. A link to
+one of the site's own pages (`/plan/`) stays as it is.
+
+## Running them locally
 
 ```bash
 npm run docs:dev
 ```
 
-```bash
-npm run docs:deploy
-```
-
-`docs:dev` serves them at http://localhost:4322. `docs:deploy` builds them and deploys the build with
-`src/site/docs/wrangler.jsonc`, the site's own Worker, serving the build as static files:
-
-```jsonc
-{
-  "name": "example-docs",
-  "compatibility_date": "2026-10-01",
-  "assets": { "directory": "../../../docs-site/dist", "not_found_handling": "404-page" },
-  "routes": [{ "pattern": "help.example.org", "custom_domain": true }]
-}
-```
-
-Point the admin bar's **?** at it with the site's `HELP_URL` (and `ADMIN_HELP_URL`), such as
-`https://help.example.org/<slug>/`.
+serves them at http://localhost:4322, at the root. `astro dev` has no `/docs/`: build the site (`npm run
+build`) and run it with `npx wrangler dev` to see them as the site serves them.
 
 ## Screencasts
 

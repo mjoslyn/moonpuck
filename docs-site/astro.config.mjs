@@ -7,6 +7,8 @@ import { siteDocs } from './site-docs.mjs';
 
 // A site's own guide (../src/site/docs/, see site-docs.mjs): a topic of its own, first, when there is one.
 const site = siteDocs();
+// Built for a site's Worker (scripts/docs.mjs site): served under /docs/ at the site's address.
+const base = process.env.DOCS_BASE || undefined;
 
 const FONTS =
   'https://fonts.googleapis.com/css2?family=Roboto+Serif:ital,opsz,wdth,wght@0,8..144,50..150,300..700;1,8..144,50..150,300..700&family=Instrument+Sans:wght@400;500;600;700&display=swap';
@@ -14,13 +16,14 @@ const FONTS =
 const SHARE_ALT = 'Moonpuck, the opinionated, batteries-included CMS: everything your site needs, on Cloudflare.';
 
 export default defineConfig({
-  site: site?.site || 'https://moonpuck.com',
+  site: process.env.DOCS_SITE || 'https://moonpuck.com',
+  base,
   // This folder's own tsconfig: the repository's root one extends a package only the CMS installs, and
   // a build of the site alone (Workers Builds clones the whole repository) would look for it.
   vite: { tsconfig: './tsconfig.json' },
   // Old addresses. The site guide was one guide at /guide/ until it split into the Editor and Admin
   // guides (the admin bar's ? button on sites not yet updated still links there).
-  redirects: {
+  redirects: base ? {} : {
     '/guide/': '/editors/',
     ...Object.fromEntries(
       ['pages-and-posts', 'page-editor', 'saving-and-publishing', 'images-and-files', 'forms',

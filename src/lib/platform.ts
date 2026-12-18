@@ -42,6 +42,8 @@ export interface Bindings {
   JOBS?: { send(body: unknown): Promise<void> };
   /** Cloudflare Email Service (src/lib/forms/mail.ts). */
   EMAIL?: EmailBinding;
+  /** The Worker's static files: the docs at /docs/ (src/lib/site-docs.ts). */
+  ASSETS?: { fetch(request: Request): Promise<Response> };
 }
 
 type EmailParty = string | { email: string; name?: string };

@@ -30,3 +30,9 @@ declare module 'virtual:asset-version' {
   const version: string;
   export default version;
 }
+
+/** The site's own guide in the docs the Worker serves at /docs/ (astro.config.mjs; null without one, and in tests). */
+declare module 'virtual:site-docs' {
+  const guide: { slug: string; home: boolean } | null;
+  export default guide;
+}

@@ -2,9 +2,12 @@
 // Starlight's frontmatter) become a topic of their own beside the Editor, Admin and Developers guides, so a
 // site's copy of the docs is the core's, kept current by core updates, plus its own pages.
 //
-//   src/site/docs/docs.json    { "label", "slug", "title", "site", "home", "screencastHost" } (all optional)
+//   src/site/docs/docs.json    { "label", "slug", "title", "home", "screencastHost" } (all optional)
 //   src/site/docs/*.md         the pages, at /<slug>/<name>/ (index.md is /<slug>/)
 //   src/site/docs/media/       pictures and videos, served at /<slug>/...
+//
+// The site's Worker serves the docs at /docs/ to its editors and admins (`npm run build` builds them with that
+// base, scripts/docs.mjs; the middleware checks the visitor, src/lib/site-docs.ts).
 //
 // astro.config.mjs calls siteDocs() as the config loads (dev and build alike): the pages are copied into
 // src/content/docs/<slug>/ and the media into public/<slug>/ (each with a .gitignore of its own, so git
@@ -20,18 +23,26 @@ const MADE = join(here, '.site-docs.json');
 
 const PAGE = /\.(md|mdx)$/;
 
+/** The site's guide's settings, without copying anything, or null when the site has none (the site's
+ * astro.config.mjs reads it for the address the help button opens). */
+export function siteGuide(root = SITE_DOCS) {
+  if (!existsSync(root) || !readdirSync(root).some((f) => PAGE.test(f))) return null;
+  const settings = existsSync(join(root, 'docs.json')) ? JSON.parse(readFileSync(join(root, 'docs.json'), 'utf8')) : {};
+  const slug = String(settings.slug || 'site-guide').replace(/[^a-z0-9-]/g, '');
+  if (['editors', 'admins', 'docs', 'site', 'content', 'features', 'internals', 'video', 'api', '_astro', 'pagefind'].includes(slug)) {
+    throw new Error(`src/site/docs/docs.json: "${slug}" is one of the core docs' own folders; choose another slug`);
+  }
+  return { slug, label: settings.label || 'Site guide', title: settings.title, home: Boolean(settings.home) };
+}
+
 /** Copy the site's guide in place and answer its settings, or null when the site has none. */
 export function siteDocs() {
   const made = existsSync(MADE) ? JSON.parse(readFileSync(MADE, 'utf8')) : [];
   for (const path of made) rmSync(join(here, path), { recursive: true, force: true });
   rmSync(MADE, { force: true });
-  if (!existsSync(SITE_DOCS) || !readdirSync(SITE_DOCS).some((f) => PAGE.test(f))) return null;
-
-  const settings = existsSync(join(SITE_DOCS, 'docs.json')) ? JSON.parse(readFileSync(join(SITE_DOCS, 'docs.json'), 'utf8')) : {};
-  const slug = String(settings.slug || 'site-guide').replace(/[^a-z0-9-]/g, '');
-  if (['editors', 'admins', 'docs', 'site', 'content', 'features', 'internals', 'video', 'api'].includes(slug)) {
-    throw new Error(`src/site/docs/docs.json: "${slug}" is one of the core docs' own folders; choose another slug`);
-  }
+  const guide = siteGuide();
+  if (!guide) return null;
+  const { slug } = guide;
   const pages = join('src', 'content', 'docs', slug);
   const media = join('public', slug);
   const out = [pages];
@@ -43,20 +54,9 @@ export function siteDocs() {
     cpSync(join(SITE_DOCS, 'media'), join(here, media), { recursive: true });
     out.push(media);
   }
-  // A copy of its own opens on the site's guide (Workers' static assets read public/_redirects).
-  if (settings.home) {
-    writeFileSync(join(here, 'public', '_redirects'), `/ /${slug}/ 302\n`);
-    out.push(join('public', '_redirects'));
-  }
-  for (const dir of out.filter((p) => !p.endsWith('_redirects'))) writeFileSync(join(here, dir, '.gitignore'), '*\n');
+  for (const dir of out) writeFileSync(join(here, dir, '.gitignore'), '*\n');
   writeFileSync(MADE, JSON.stringify(out));
-  return {
-    slug,
-    label: settings.label || 'Site guide',
-    title: settings.title,
-    site: settings.site,
-    home: Boolean(settings.home),
-  };
+  return guide;
 }
 
 // The site's pages aren't in the core's repository, so the core's "Edit page" link would lead nowhere: a
@@ -66,4 +66,22 @@ function withoutEditLink(text) {
   if (!front) return `---\neditUrl: false\n---\n${text}`;
   if (/^editUrl:/m.test(front[1])) return text;
   return text.replace(/^---\r?\n/, '---\neditUrl: false\n');
+}
+
+/**
+ * A page built under a base (a site's /docs/) with the base on its own root links. Starlight puts it on its
+ * links, not on the pages' (written from the root: /editors/..., a video's /<guide>/video/...). A link
+ * already under the base names one of the built folders (`top`) after it (/docs/editors/, /docs/_astro/);
+ * one that doesn't is a page's link to the developer docs' own folder (/docs/local-setup/, now
+ * /docs/docs/local-setup/). Links to anything but the built folders are the site's own pages and stay.
+ */
+export function withBase(html, base, top) {
+  const root = base.replace(/^\/|\/$/g, '');
+  const fix = (url) => {
+    if (url.startsWith('//')) return url;
+    const [first, second = ''] = url.slice(1).split(/[/?#]/);
+    if (first === root) return second === '' || top.has(second) ? url : `/${root}${url}`;
+    return top.has(first) ? `/${root}${url}` : url;
+  };
+  return html.replace(/\b(href|src|poster)=(["'])(\/[^"']*)\2/g, (_, attr, q, url) => `${attr}=${q}${fix(url)}${q}`);
 }

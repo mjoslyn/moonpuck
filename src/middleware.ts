@@ -12,6 +12,7 @@ import { AUTOSAVE } from './lib/admin/revisions';
 import { env, isDemo } from './lib/env';
 import { adminOnlyIn, sitePlugins } from './lib/site/plugins';
 import { guestLink, guestMay } from './lib/share/links';
+import { docsFile, isDocsPath } from './lib/site-docs';
 // Server-only work the page renderer calls (src/render/hooks.ts).
 import './lib/mailing/page-data';
 import './lib/shop/page-data';
@@ -117,7 +118,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
   await Promise.all([refreshSiteTimezone(), refreshSavedKeys()]);
   // The other copy's queries during a sync (signed; the route checks them) clear the pages as edits do.
   if (pathname === '/api/sync/remote') return purgeAfter(context, next);
-  const isAdmin = pathname.startsWith('/admin') || pathname.startsWith('/api/admin');
+  // The docs (src/lib/site-docs.ts) are for editors and admins, signed in as for the admin.
+  const isDocs = isDocsPath(pathname);
+  const isAdmin = pathname.startsWith('/admin') || pathname.startsWith('/api/admin') || isDocs;
   // The admin is never indexed, nor is any page at an address other than the site's, nor any at all
   // while SITE_NOINDEX is set.
   if (!isAdmin) {
@@ -162,6 +165,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
     const refused = await demoGuard(context.request, pathname, { id: user.id, role: profile.role });
     if (refused) return refused;
   }
+  if (isDocs) return keepSession(context.request, pathname, noindex(docsFile(context.request).then((file) => file ?? next())));
   context.locals.db = sessionDb({ role: profile.role, uid: user.id });
   context.locals.user = { id: user.id, email: user.email ?? '', role: profile.role, name: profile.display_name ?? '' };
   return keepSession(context.request, pathname, purgeAfter(context, () => noindex(next())));
