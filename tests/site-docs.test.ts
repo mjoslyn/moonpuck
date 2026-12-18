@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { withBase, withSiteGroup } from '../docs-site/site-docs.mjs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { siteGuide, withBase, withSiteGroup } from '../docs-site/site-docs.mjs';
 import { brandDocs } from '../src/lib/docs-brand';
 
 const load = async (guide: { slug: string; home: boolean } | null) => {
@@ -79,5 +82,23 @@ describe('withSiteGroup', () => {
   });
   it('puts it at the end without one', () => {
     expect(withSiteGroup(['admins', 'admins/shop'], group, 'admins')).toEqual(['admins', 'admins/shop', group]);
+  });
+});
+
+describe("a site guide's settings", () => {
+  const guide = (settings?: object) => {
+    const dir = mkdtempSync(join(tmpdir(), 'site-docs-'));
+    try {
+      writeFileSync(join(dir, 'index.md'), '---\ntitle: Home\n---\n');
+      if (settings) writeFileSync(join(dir, 'docs.json'), JSON.stringify(settings));
+      return siteGuide(dir);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  it('keeps the GitHub link unless docs.json turns it off', () => {
+    expect(guide()?.github).toBe(true);
+    expect(guide({ github: true })?.github).toBe(true);
+    expect(guide({ github: false })?.github).toBe(false);
   });
 });

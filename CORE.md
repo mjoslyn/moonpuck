@@ -87,7 +87,7 @@ between eyebrow and heading, `bodySize`/`bodyWeight`/`bodyLineHeight`, `bandPadd
 ## A site's own guide
 
 A site documents its own features in `src/site/docs/` (Markdown or MDX pages with Starlight's frontmatter,
-`media/`, `docs.json`: `label`, `slug`, `section`, `title`, `home`, `screencastHost`). The docs
+`media/`, `docs.json`: `label`, `slug`, `section`, `title`, `home`, `github`, `screencastHost`; `github: false` leaves out the header's GitHub link and the core pages' Edit page links). The docs
 (`docs-site/`) build with them merged in as a section of the Editor guide's sidebar, or the Admin guide's,
 just before its Common questions (`section`: `editors` by default or `admins`; `guideItems`, `guidePages`,
 `withSiteGroup`), at `/<slug>/`

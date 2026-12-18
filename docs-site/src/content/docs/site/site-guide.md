@@ -34,6 +34,7 @@ A page gets no "Edit page" link (it isn't in the core's repository) unless it se
   "slug": "ellicottville",
   "section": "editors",
   "home": true,
+  "github": false,
   "screencastHost": "www.example.org"
 }
 ```
@@ -44,6 +45,8 @@ A page gets no "Edit page" link (it isn't in the core's repository) unless it se
 - `title`: the docs' name in the header (default moonpuck), on moonpuck.com's kind of build; the site's own
   copy shows the site's name.
 - `home`: `/docs/` opens the site's guide (else the Editor guide).
+- `github`: `false` leaves out the GitHub link in the header and the core pages' Edit page links (on by
+  default).
 - `screencastHost`: the host the screencasts' address bar shows.
 
 `docs-site/site-docs.mjs` copies the pages into `docs-site/src/content/docs/<slug>/` and the media into

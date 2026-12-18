@@ -63,8 +63,14 @@ export default defineConfig({
           ['name', 'twitter:image:alt', SHARE_ALT],
         ].map(([key, name, content]) => ({ tag: 'meta', attrs: { [key]: name, content } })),
       ],
-      social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/mjoslyn/moonpuck' }],
-      editLink: { baseUrl: 'https://github.com/mjoslyn/moonpuck/edit/main/docs-site/' },
+      // The GitHub link in the header and the pages' Edit page links, unless the site's guide turns them
+      // off (docs.json `github: false`).
+      ...(site?.github === false
+        ? {}
+        : {
+          social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/mjoslyn/moonpuck' }],
+          editLink: { baseUrl: 'https://github.com/mjoslyn/moonpuck/edit/main/docs-site/' },
+        }),
       lastUpdated: true,
       // Three guides, each with a sidebar of its own and a switcher above it.
       plugins: [

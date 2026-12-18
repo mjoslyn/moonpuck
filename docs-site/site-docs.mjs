@@ -36,7 +36,7 @@ export function siteGuide(root = SITE_DOCS) {
   if (!['editors', 'admins'].includes(section)) {
     throw new Error(`src/site/docs/docs.json: "section" is "editors" (the Editor guide) or "admins" (the Admin guide)`);
   }
-  return { slug, section, label: settings.label || 'This site', title: settings.title, home: Boolean(settings.home) };
+  return { slug, section, label: settings.label || 'This site', title: settings.title, home: Boolean(settings.home), github: settings.github !== false };
 }
 
 /** Copy the site's guide in place and answer its settings, or null when the site has none. */
