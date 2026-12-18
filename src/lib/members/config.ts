@@ -37,6 +37,8 @@ export interface MemberSettings {
 export const MEMBERS_MESSAGE = 'This is for members.';
 /** The account page: signing in and up, the member's details. A page with this address takes its place (with a Member account block on it). */
 export const ACCOUNT_PATH = '/account/';
+/** The sign-up page, while Settings > Members takes sign-ups: creating an account. A page with this address takes its place (with a Member sign-up block on it). */
+export const SIGNUP_PATH = '/sign-up/';
 
 const str = (v: unknown, max = 500) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const levelId = (v: unknown) => str(v, 40).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');

@@ -35,7 +35,7 @@ import { bodyClasses } from './body-classes';
 import { archiveTitleText as archiveTitle } from './c/collection';
 import './blocks';
 import type { FormResult } from '../lib/forms/types';
-import { ACCOUNT_PATH, memberSettings, type Viewer } from '../lib/members/config';
+import { ACCOUNT_PATH, SIGNUP_PATH, memberSettings, type Viewer } from '../lib/members/config';
 import { eventsOn } from '../lib/events/on';
 import { featuresOf, offTypes } from '../lib/features';
 import { CART_PATH, shopOn } from '../lib/shop/config';
@@ -159,6 +159,10 @@ export async function resolve(url: URL, loader: Loader): Promise<Queried> {
   if (entry) return { ...base, kind: 'singular', entry };
   // The members' account page, unless a page has its address.
   if (`/${parts.join('/')}/` === ACCOUNT_PATH && memberSettings(settings.site).enabled) return { ...base, kind: 'singular', entry: inColumn(accountPage(), 640) };
+  // The sign-up page, while sign-ups are on, unless a page has its address.
+  if (`/${parts.join('/')}/` === SIGNUP_PATH && memberSettings(settings.site).enabled && memberSettings(settings.site).signup !== 'off') {
+    return { ...base, kind: 'singular', entry: inColumn(builtInPage(SIGNUP_PATH.split('/').filter(Boolean).pop()!, 'Create an account', { type: 'member-signup', attrs: {} }), 640) };
+  }
   // Mailing's pages (signing up, unsubscribing, email preferences), unless a page has the address.
   const mailing = MAILING_PAGES[`/${parts.join('/')}/`];
   if (mailing && mailingOn(settings.site)) return { ...base, kind: 'singular', entry: inColumn(builtInPage(mailing.slug, mailing.title, mailing.block), 640) };

@@ -1274,7 +1274,7 @@ member (`renderRequest` drops the viewer's membership), and the editor offers no
   and the editor's canvas; for everyone else `attrs.message` (else the settings' message) and a sign-in
   link, or nothing (`attrs.hide`). The database API is closed to everyone but editors (see Database
   access), so the page's stored content can't be read around it.
-- **Personal pages**: what depends on the viewer (a locked entry, a Members only or Member account
+- **Personal pages**: what depends on the viewer (a locked entry, a Members only, Member account or Member sign-up
   block, tickets with member prices) sets `RenderCtx.personal`. The catch-all route then doesn't cache
   the page (`private, no-store`); only pages whose own entry is members-only (`PageResult.locked`) and
   one visitor's `?order=`, `?tickets=`, `?donation=` or `?plan=` answers (`keepOutOfSearch`) get
@@ -1286,9 +1286,14 @@ member (`renderRequest` drops the viewer's membership), and the editor offers no
   that don't depend on the viewer render once, anonymously, and stay cached and shared. Previews
   render as an editor.
 - **Account page** (`ACCOUNT_PATH`, `/account/`): a page with that address, else a built-in one holding
-  the **Member account** block (`member-account`): sign in, forgot password and (when sign-ups are on)
-  create an account; signed in, the member's name, level, status and expiry, change password (with the
+  the **Member account** block (`member-account`): sign in and forgot password, with a link to the sign-up
+  page (when sign-ups are on); signed in, the member's name, level, status and expiry, change password (with the
   current one; their other sessions end) and sign out.
+  **Sign-up page** (`SIGNUP_PATH`, `/sign-up/`, while sign-ups are on): a page with that address, else a
+  built-in one holding the **Member sign-up** block (`member-signup`): name, email, password, the mailing
+  opt-in and a honeypot, posting to `signup` (whose errors come back there, `signupUrl`), and a link to sign
+  in instead; signed in, a link to the account. Both carry `next`, and the members-only prompt links to
+  both.
   Endpoints in `src/pages/api/members/`: `login` (back to a `next` path on the site; an address not yet
   confirmed is refused and sent a new link), `signup` (an account and a membership, emailing the site's
   admin address), `logout`, `forgot` and `password` (a token's, which signs them in, or the signed-in

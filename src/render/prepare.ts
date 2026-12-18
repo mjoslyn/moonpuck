@@ -259,12 +259,13 @@ async function walk(items: PuckItem[], ctx: RenderCtx, state: WalkState) {
       }
       case 'members':
       case 'member-account':
+      case 'member-signup':
         // What these show depends on who is viewing.
         ctx.personal = true;
         // The account page's email choices (Mailing on).
-        if (type === 'member-account' && mailingOn(ctx.settings.site)) {
+        if (mailingOn(ctx.settings.site)) {
           await loadMailLists(ctx);
-          if (ctx.viewer && !ctx.editor) await renderHooks.mailPreferences?.(ctx);
+          if (type === 'member-account' && ctx.viewer && !ctx.editor) await renderHooks.mailPreferences?.(ctx);
         }
         break;
       case 'subscribe':

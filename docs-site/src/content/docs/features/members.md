@@ -20,8 +20,9 @@ Under **Settings > Members**:
   holds the level sign-ups get. The site emails its admin address about each sign-up.
 - **Message** for visitors who can't see something (default "This is for members.").
 
-Members sign in, sign up and reset their password at **/account/**. Make a page with that address to
-design it yourself, with the **Member account** block on it. The links in members' emails go there:
+Members sign in and reset their password at **/account/**, and new visitors sign up at **/sign-up/**
+(while sign-ups are on); each page links to the other. Make a page with either address to design it
+yourself, with the **Member account** or **Member sign-up** block on it. The links in members' emails go there:
 
 - Invitations and password links (an hour, once) open the form to set a password. Setting it signs the
   account out everywhere else. A signed-in member who changes it gives the current one.

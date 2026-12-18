@@ -1,11 +1,11 @@
-// A visitor creates an account (the Member account block, when Settings > Members allows sign-ups): an
+// A visitor creates an account (the Member sign-up block, on /sign-up/, when Settings > Members allows sign-ups): an
 // account and a membership at the sign-up level, active at once or waiting for an admin. Addresses are
 // confirmed by email first (AUTH_CONFIRM_EMAIL, on by default: the link leads to the account page, where
 // signing in with their password confirms it); otherwise they are signed in at once. The site's admin address is told of each sign-up.
 import type { APIRoute } from 'astro';
 import { serviceClient, siteDb } from '../../../lib/db/site';
 import { confirmEmail, createUser, redirectWith, signIn, userByEmail } from '../../../lib/auth';
-import { EMAIL, accountUrl, loadMemberSettings, safeNext } from '../../../lib/members/account';
+import { EMAIL, accountUrl, loadMemberSettings, safeNext, signupUrl } from '../../../lib/members/account';
 import { sendConfirmation } from '../../../lib/members/confirm';
 import { sendMail } from '../../../lib/forms/mail';
 import { site } from '../../../lib/site';
@@ -19,7 +19,7 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 export const POST: APIRoute = async ({ request, redirect, url }) => {
   const form = await request.formData();
   const next = safeNext(form.get('next'));
-  const back = (error: string) => redirect(accountUrl({ error, next }), 303);
+  const back = (error: string) => redirect(signupUrl({ error, next }), 303);
   const settings = await loadMemberSettings(siteDb());
   if (!settings.enabled || settings.signup === 'off') return back('Accounts are made by our staff. Get in touch to join.');
   if (String(form.get('_hp') ?? '')) return back('Something went wrong. Please try again.');

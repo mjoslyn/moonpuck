@@ -76,6 +76,11 @@
 .c-account__more[open] summary {
   margin-bottom: 1rem;
 }
+.c-account__switch {
+  margin: 1.5rem 0 0;
+  padding-top: 1rem;
+  border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+}
 .c-account__signout {
   margin-top: 1.5rem;
 }

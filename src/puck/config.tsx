@@ -106,7 +106,10 @@ Object.assign(PANELS, {
     </>
   ),
   'member-account': () => (
-    <p className="mb-2 text-xs text-admin-muted">Signing in, creating an account (when Settings &gt; Members allows it) and resetting a password; signed in, the member's details and Sign out. The site's /account/ page shows it on its own; a page with that address needs this block.</p>
+    <p className="mb-2 text-xs text-admin-muted">Signing in and resetting a password, with a link to the sign-up page (when Settings &gt; Members allows sign-ups); signed in, the member's details and Sign out. The site's /account/ page shows it on its own; a page with that address needs this block.</p>
+  ),
+  'member-signup': () => (
+    <p className="mb-2 text-xs text-admin-muted">Creating an account, while Settings &gt; Members allows sign-ups, with a link to sign in instead; signed in, a link to the account. The site's /sign-up/ page shows it on its own; a page with that address needs this block.</p>
   ),
   'member-link': (a: Attrs, set: (p: Attrs) => void) => (
     <>
@@ -214,6 +217,7 @@ const LABELS: Record<string, string> = {
   tickets: 'Tickets',
   members: 'Members only',
   'member-account': 'Member account',
+  'member-signup': 'Member sign-up',
   'member-link': 'Member sign-in link',
   'product-price': 'Product price',
   'add-to-cart': 'Add to cart',
@@ -315,7 +319,7 @@ export function buildConfig(types: string[], entryType?: string, opts: { members
       sections: { title: 'Sections', components: withSite('sections', ['hero', 'form']) },
       site: { title: 'Site', components: withSite('site', ['event-details', 'event-schedule', 'tickets']) },
       // Offered while Members is on (Settings > Members); blocks already placed stay editable.
-      ...(opts.members ? { members: { title: 'Members', components: ['members', 'member-account', 'member-link'] } } : {}),
+      ...(opts.members ? { members: { title: 'Members', components: ['members', 'member-account', 'member-signup', 'member-link'] } } : {}),
       // Offered while Mailing is on (Settings > Mailing Lists).
       ...(opts.mailing ? { mailing: { title: 'Mailing Lists', components: ['newsletter', 'subscribe', 'mail-preferences'] } } : {}),
       // Offered while the shop is on (Settings > Shop).
@@ -337,7 +341,7 @@ export const EDITABLE_TYPES = [
   ...Object.keys(CONTENT_PANELS),
   'collection',
   'event-date', 'event-details', 'event-schedule', 'tickets', 'events-calendar', 'event-calendar',
-  'members', 'member-account', 'member-link',
+  'members', 'member-account', 'member-signup', 'member-link',
   'subscribe', 'newsletter', 'mail-preferences',
   ...SHOP_BLOCKS,
   ...DONATION_BLOCKS,

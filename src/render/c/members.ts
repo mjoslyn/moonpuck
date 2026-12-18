@@ -1,6 +1,7 @@
 // Members (src/lib/members/): the Members only block (its blocks for members of some levels, a message
 // and a sign-in link for everyone else), the sign-in prompt on a members-only page, the Member account
-// block (signing in and up, the member's details; on /account/) and the Member link (Sign in / My
+// block (signing in, the member's details; on /account/), the Member sign-up block (creating an account; on
+// /sign-up/) and the Member link (Sign in / My
 // account, set in the browser: pages with it stay cached). Pages showing members' things are never
 // cached and are rendered again for signed-in visitors (RenderCtx.personal, src/pages/[...path].ts).
 import type { Env, RenderCtx, Renderer } from '../env';
@@ -8,11 +9,12 @@ import type { Entry } from '../../lib/types';
 import { esc } from '../html';
 import { attrs, escAttr, styleDecls } from './style';
 import { cleanConfirm, safeNext } from '../../lib/members/account';
-import { ACCOUNT_PATH, MEMBERS_MESSAGE, accessOf, isActive, levelNames, mayView, memberSettings } from '../../lib/members/config';
+import { ACCOUNT_PATH, MEMBERS_MESSAGE, SIGNUP_PATH, accessOf, isActive, levelNames, mayView, memberSettings } from '../../lib/members/config';
 import { CONSENT_TEXT, mailingSettings, type MailList } from '../../lib/mailing/config';
 import { LISTS_KEY, accountEmail } from './mailing';
 
-const account = (next?: string) => `${ACCOUNT_PATH}${next && next !== ACCOUNT_PATH ? `?next=${encodeURIComponent(next)}` : ''}`;
+const withNext = (path: string, next?: string) => `${path}${next && next !== ACCOUNT_PATH && next !== SIGNUP_PATH ? `?next=${encodeURIComponent(next)}` : ''}`;
+const account = (next?: string) => withNext(ACCOUNT_PATH, next);
 const p = (cls: string, html: string) => `<p class="${cls}">${html}</p>`;
 
 /** For someone who may not see a members-only thing: the message, and how to get in. */
@@ -23,7 +25,7 @@ function prompt(ctx: RenderCtx, levels: string[], message?: string): string {
   const msg = message || s.message || (which ? `This is for ${which} members.` : MEMBERS_MESSAGE);
   let how = '';
   if (!s.enabled) how = '';
-  else if (!v) how = `<a href="${escAttr(account(ctx.queried.url.pathname))}">Sign in</a>${s.signup !== 'off' ? ' or create an account' : ''} to see it.`;
+  else if (!v) how = `<a href="${escAttr(account(ctx.queried.url.pathname))}">Sign in</a>${s.signup !== 'off' ? ` or <a href="${escAttr(withNext(SIGNUP_PATH, ctx.queried.url.pathname))}">create an account</a>` : ''} to see it.`;
   else if (v.member?.status === 'pending') how = 'Your membership is waiting for approval.';
   else if (v.member && !isActive(v.member)) how = `Your membership isn’t active. <a href="${ACCOUNT_PATH}">Your account</a>`;
   else if (v.member) how = `Your membership doesn’t include it.`;
@@ -68,7 +70,7 @@ const MESSAGES: Record<string, string> = {
 };
 
 
-/** Member account: sign in, sign up and reset a password; signed in, the member's details and sign out. */
+/** Member account: sign in and reset a password (and a link to the sign-up page); signed in, the member's details and sign out. */
 const memberAccount: Renderer = (_b, env) => {
   const { ctx } = env;
   const s = memberSettings(ctx.settings.site);
@@ -109,21 +111,43 @@ const memberAccount: Renderer = (_b, env) => {
     // From a confirmation link: signing in with the account's password confirms its address.
     const confirming = cleanConfirm(q.get('confirming'));
     const confirmInput = confirming ? `<input type="hidden" name="confirm" value="${escAttr(confirming)}" />` : '';
-    const hp = `<div class="c-field is-hp" aria-hidden="true"><label for="member-hp">Leave this empty</label><input id="member-hp" name="_hp" type="text" tabindex="-1" autocomplete="off" /></div>`;
     body =
       head(confirming ? 'Sign in to confirm your address' : 'Sign in') +
       (confirming ? p('c-account__note', 'Sign in with the email address and password you signed up with. That confirms your address.') : '') +
       form('/api/members/login', field('email', 'Email', 'email', 'email') + field('password', 'Password', 'password', 'current-password'), 'Sign in', nextInput + confirmInput) +
       `<details class="c-account__more"><summary>Forgot your password?</summary>${form('/api/members/forgot', field('email', 'Email', 'email', 'email').replace(/member-email/g, 'member-forgot-email'), 'Send a link')}</details>` +
-      (s.signup !== 'off'
-        ? `<h2 class="c-account__heading">Create an account</h2>${s.signup === 'approve' ? p('c-account__note', 'New accounts are approved by us before they become memberships.') : ''}` +
-          form('/api/members/signup', field('name', 'Name', 'text', 'name').replace(/member-name/g, 'member-new-name') + field('email', 'Email', 'email', 'email').replace(/member-email/g, 'member-new-email') + password().replace(/member-(password|confirm)/g, 'member-new-$1') + mailOptIn(ctx) + hp, 'Create account', nextInput)
-        : '');
+      (s.signup !== 'off' && !confirming ? p('c-account__switch', `New here? <a href="${escAttr(withNext(SIGNUP_PATH, next))}">Create an account</a>`) : '');
   }
   // Invitation links bring the session in the address's fragment; member-account.js hands it to the server.
   const tag = '<script src="/assets/js/member-account.js" defer></script>';
   if (!ctx.scripts.includes(tag)) ctx.scripts.push(tag);
   return `<section class="c-account">${body}</section>`;
+};
+
+/** Member sign-up: creating an account, while Settings > Members takes sign-ups; signed in, a link to the account. */
+const memberSignup: Renderer = (_b, env) => {
+  const { ctx } = env;
+  const s = memberSettings(ctx.settings.site);
+  if (!s.enabled) return ctx.editor ? '<p class="c-members-prompt">Turn Members on under Settings > Members.</p>' : '';
+  const q = ctx.queried.url.searchParams;
+  const next = safeNext(q.get('next'));
+  const error = q.get('error') ? `<p class="c-account__message is-error" role="alert" tabindex="-1" data-focus>${esc(q.get('error')!.slice(0, 300))}</p>` : '';
+  const head = `<h2 class="c-account__heading">Create an account</h2>${error}`;
+  let body: string;
+  if (s.signup === 'off') {
+    body = ctx.editor ? head + p('c-account__note', 'Sign-ups are off under Settings > Members: this shows nothing on the site.') : '';
+  } else if (ctx.viewer && !ctx.editor) {
+    body = head + p('c-account__note', `You’re signed in as ${esc(ctx.viewer.email)}. <a href="${escAttr(next || ACCOUNT_PATH)}">${next ? 'Back to where you were' : 'Your account'}</a>`);
+  } else {
+    const nextInput = next ? `<input type="hidden" name="next" value="${escAttr(next)}" />` : '';
+    const hp = `<div class="c-field is-hp" aria-hidden="true"><label for="member-hp">Leave this empty</label><input id="member-hp" name="_hp" type="text" tabindex="-1" autocomplete="off" /></div>`;
+    body =
+      head +
+      (s.signup === 'approve' ? p('c-account__note', 'New accounts are approved by us before they become memberships.') : '') +
+      form('/api/members/signup', field('name', 'Name', 'text', 'name').replace(/member-name/g, 'member-new-name') + field('email', 'Email', 'email', 'email').replace(/member-email/g, 'member-new-email') + password().replace(/member-(password|confirm)/g, 'member-new-$1') + mailOptIn(ctx) + hp, 'Create account', nextInput) +
+      p('c-account__switch', `Already have an account? <a href="${escAttr(account(next))}">Sign in</a>`);
+  }
+  return body ? `<section class="c-account">${body}</section>` : '';
 };
 
 /** Member sign-up's email opt-in (Mailing on, with lists chosen for members under Settings > Mailing Lists): unticked, with the consent wording. */
@@ -146,5 +170,6 @@ const memberLink: Renderer = (b, env) => {
 export const MEMBERS_RENDERERS: Record<string, Renderer> = {
   members,
   'member-account': memberAccount,
+  'member-signup': memberSignup,
   'member-link': memberLink,
 };

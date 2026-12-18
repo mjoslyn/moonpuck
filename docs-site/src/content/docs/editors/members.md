@@ -53,13 +53,15 @@ Its settings:
 
 ## Signing in and the account page
 
-Your site has an account page at `/account/` where members sign in, reset their password and (if your
-site allows it) create an account. Signed in, it shows their name, level, status and when their
+Your site has an account page at `/account/` where members sign in and reset their password. If your site
+allows sign-ups, new visitors create an account on a page of its own, `/sign-up/`, and each page links to
+the other. Signed in, the account page it shows their name, level, status and when their
 membership ends, with **Change password** and **Sign out**. With mailing lists on, members also choose
 their lists there.
 
 To design your own account page, make a page with the address `account` and put a **Member account**
-block on it.
+block on it. For your own sign-up page, make a page with the address `sign-up` and put a **Member
+sign-up** block on it.
 
 The **Member sign-in link** block (for a header or footer) links to the account page. It reads
 **Sign in**, or **My account** once a member is signed in. Its settings:

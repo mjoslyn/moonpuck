@@ -185,7 +185,7 @@ try {
 
   // Members: sign-up with the opt-in, then the account page's email choices.
   const member = `mailing-e2e-member-${stamp}@example.org`;
-  html = await page('/account/');
+  html = await page('/sign-up/');
   ok('member sign-up offers the list', html.includes('name="mail_optin"'));
   r = await form('/api/members/signup', { name: 'Mem Ber', email: member, password: 'member-password-1', confirm: 'member-password-1', mail_optin: '1' }, { Origin: base });
   // Sign-up signs them in at once only with AUTH_CONFIRM_EMAIL=false; otherwise the emailed link

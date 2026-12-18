@@ -14,13 +14,13 @@ prices. They can't get into the admin screens. Editors decide what is members on
 Open **Settings** (the gear), then **Members** under **Features**. Change what you need and press
 **Save settings**.
 
-- **Members on**: turns on members-only pages and blocks, the account page (`/account/`) and **Members**
+- **Members on**: turns on members-only pages and blocks, the account page (`/account/`), the sign-up page (`/sign-up/`, while sign-ups are on) and **Members**
   under **People** in the top bar. When it is off, nobody counts as a member, and nothing is deleted.
 - **Levels**: the kinds of membership, such as **Friend** and **Patron**. Editors tick levels when they
   choose who may see something. Ticket types and products can have a price for each level.
 - **Sign-ups**:
   - **Admins add members**: only you add people.
-  - **Sign up, then approved**: visitors create an account on the account page and wait for you to
+  - **Sign up, then approved**: visitors create an account on the sign-up page (`/sign-up/`) and wait for you to
     approve them.
   - **Sign up and join**: visitors join at once.
 - **Level for sign-ups**: the level people get when they sign up.
