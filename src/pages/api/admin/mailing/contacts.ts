@@ -11,6 +11,7 @@ import type { Contact } from '../../../../lib/mailing/config';
 import { EMAIL_RE, fieldValue, normalEmail, type ContactField } from '../../../../lib/mailing/config';
 import { isActive, type MemberRow } from '../../../../lib/members/config';
 import { cleanTags, fieldKey } from '../../../../lib/mailing/segments';
+import { flashParams } from '../../../../lib/admin/flash';
 
 /** CSV columns that aren't fields: the address, the name's parts, the tags and the export's own columns. */
 const OWN_COLUMNS = new Set(['email', 'name', 'first name', 'first_name', 'firstname', 'last name', 'last_name', 'lastname', 'surname', 'full name', 'tags', 'tag', 'status', 'lists', 'consent_source', 'consent_at', 'confirmed_at', 'unsubscribed_at', 'created_at']);
@@ -20,7 +21,7 @@ export const POST: APIRoute = async ({ request, locals, redirect, url }) => {
   const form = await request.formData();
   const action = String(form.get('action') ?? '');
   const id = Number(form.get('id')) || 0;
-  const back = (msg: string, ok = false) => redirect(`${id && action !== 'erase' ? `/admin/mailing-lists/contacts/${id}/` : '/admin/mailing-lists/?tab=contacts'}${id && action !== 'erase' ? '?' : '&'}${ok ? 'ok' : 'error'}=${encodeURIComponent(msg)}`, 303);
+  const back = (msg: string, ok = false) => redirect(`${id && action !== 'erase' ? `/admin/mailing-lists/contacts/${id}/` : '/admin/mailing-lists/?tab=contacts'}${id && action !== 'erase' ? '?' : '&'}${flashParams(ok ? 'ok' : 'error', msg)}`, 303);
   const db = locals.db;
   const list = Number(form.get('list')) || 0;
   const vouch = String(form.get('source') ?? '').trim().slice(0, 150);

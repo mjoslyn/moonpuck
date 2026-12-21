@@ -4,6 +4,15 @@
 // children); "featured first" shows only featured entries until something is chosen.
 (() => {
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  // A pin links only to a page of this site: a path, or an address on this site's origin.
+  const siteHref = (u) => {
+    try {
+      const url = new URL(String(u || ''), location.href);
+      return url.origin === location.origin ? url.pathname + url.search + url.hash : '';
+    } catch {
+      return '';
+    }
+  };
 
   function setup(el) {
     if (el.dataset.ready || typeof L === 'undefined') return;
@@ -28,7 +37,8 @@
       popupAnchor: [0, -34],
     });
     const layers = markers.map((m) => {
-      const popup = `<div class="c-map__popup"><strong><a href="${esc(m.url)}">${esc(m.title)}</a></strong>${m.address ? `<span class="c-map__address">${esc(m.address)}</span>` : ''}</div>`;
+      const href = siteHref(m.url);
+      const popup = `<div class="c-map__popup"><strong>${href ? `<a href="${esc(href)}">${esc(m.title)}</a>` : esc(m.title)}</strong>${m.address ? `<span class="c-map__address">${esc(m.address)}</span>` : ''}</div>`;
       const layer = L.marker([m.lat, m.lng], { icon, title: m.title }).bindPopup(popup);
       layer.entry = m;
       return layer;

@@ -3,3 +3,8 @@
 # keep them a year.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+# No other site may show the site's files in a frame (the Worker's HTML answers say the same, src/middleware.ts).
+/*
+  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: frame-ancestors 'self'

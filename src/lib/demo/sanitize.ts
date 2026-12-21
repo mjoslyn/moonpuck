@@ -7,6 +7,7 @@
 // path, renders without script; the demo guard's patterns (src/lib/demo/content.ts) still refuse the obvious
 // at the door. Safe in the browser: the editor's canvas renders through the same engine.
 import { Parser } from 'htmlparser2';
+import { readUrl } from '../text/script-url';
 
 /** Tags kept, each with the attributes it may carry (besides GLOBAL). */
 const TAGS: Record<string, string[]> = {
@@ -57,9 +58,10 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 const escAttr = (s: string) => esc(s).replace(/"/g, '&quot;');
 
 /** An address a link or image may have: web, mail and phone links, and the site's own paths, anchors and
- *  queries (or a relative address with no scheme). Read as a browser would: spaces and controls ignored. */
+ *  queries (or a relative address with no scheme). Read as a browser would: character references decoded
+ *  (a setting's value is put in an attribute, where the browser decodes them), spaces and controls ignored. */
 export function safeUrl(value: string): boolean {
-  const v = value.replace(/[\u0000- \u007f-\u009f]+/g, '').toLowerCase();
+  const v = readUrl(value);
   const scheme = v.match(/^([a-z][a-z0-9+.-]*):/);
   return !scheme || ['http', 'https', 'mailto', 'tel'].includes(scheme[1]);
 }

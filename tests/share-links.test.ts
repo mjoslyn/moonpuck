@@ -452,7 +452,7 @@ describe('@mentions and profiles', async () => {
     // is now plain @dana).
     expect((await mentionablePeople()).find((p) => p.id === ids[1])?.handle).toBe('dana');
     const taken = await post('admin', { action: 'profile', id: ids[0], name: 'Dana', handle: 'dana' });
-    expect(decodeURIComponent(taken.headers.get('Location') ?? '')).toMatch(/\?error=@dana is someone else/);
+    expect(new URL(taken.headers.get('Location') ?? '', 'http://x').searchParams.get('error')).toMatch(/^@dana is someone else/);
     expect((await post('editor', { action: 'profile', id: ids[0], name: 'Nope', handle: '' })).status).toBe(403);
     expect((await svc.from('profiles').select('display_name').eq('id', ids[0]).single()).data?.display_name).toBe('Dana Admin-set');
     await saveProfile(ids[0], { name: 'Dana', handle: '' });

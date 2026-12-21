@@ -8,6 +8,7 @@ import { serviceClient } from '../../../lib/db/site';
 import { invite, resendInvite } from '../../../lib/admin/invite';
 import { deleteUser, userById } from '../../../lib/auth';
 import { saveProfile } from '../../../lib/share/mentions';
+import { flashParams } from '../../../lib/admin/flash';
 
 const ROLES = ['viewer', 'editor', 'admin'];
 
@@ -17,7 +18,7 @@ export const POST: APIRoute = async ({ request, locals, redirect, url }) => {
   const form = await request.formData();
   const action = String(form.get('action') ?? '');
   const role = String(form.get('role') ?? '');
-  const back = (msg: string, ok = false) => redirect(`/admin/users/?${ok ? 'ok' : 'error'}=${encodeURIComponent(msg)}`, 303);
+  const back = (msg: string, ok = false) => redirect(`/admin/users/?${flashParams(ok ? 'ok' : 'error', msg)}`, 303);
   if ((action === 'role' || action === 'invite') && !ROLES.includes(role)) return back('Unknown role.');
 
   if (action === 'role') {

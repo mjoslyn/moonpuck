@@ -2,11 +2,16 @@
 // account and a membership at the sign-up level, active at once or waiting for an admin. Addresses are
 // confirmed by email first (AUTH_CONFIRM_EMAIL, on by default: the link leads to the account page, where
 // signing in with their password confirms it); otherwise they are signed in at once. The site's admin address is told of each sign-up.
+// Sign-ups are limited per visitor and in all (maySignUp), and an address that already has an account gets
+// the same answer as a new one (check your email), its owner told by email instead, so the form doesn't say
+// which addresses have accounts. Errors go back as codes (src/lib/auth/messages.ts).
 import type { APIRoute } from 'astro';
 import { serviceClient, siteDb } from '../../../lib/db/site';
 import { confirmEmail, createUser, redirectWith, signIn, userByEmail } from '../../../lib/auth';
 import { EMAIL, accountUrl, loadMemberSettings, safeNext, signupUrl } from '../../../lib/members/account';
-import { sendConfirmation } from '../../../lib/members/confirm';
+import { sendAccountExists, sendConfirmation } from '../../../lib/members/confirm';
+import { maySignUp } from '../../../lib/auth/attempts';
+import type { AuthCode } from '../../../lib/auth/messages';
 import { sendMail } from '../../../lib/forms/mail';
 import { site } from '../../../lib/site';
 import { mailingSettings, CONSENT_TEXT } from '../../../lib/mailing/config';
@@ -19,25 +24,36 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 export const POST: APIRoute = async ({ request, redirect, url }) => {
   const form = await request.formData();
   const next = safeNext(form.get('next'));
-  const back = (error: string) => redirect(signupUrl({ error, next }), 303);
+  const back = (error: AuthCode) => redirect(signupUrl({ error, next }), 303);
   const settings = await loadMemberSettings(siteDb());
-  if (!settings.enabled || settings.signup === 'off') return back('Accounts are made by our staff. Get in touch to join.');
-  if (String(form.get('_hp') ?? '')) return back('Something went wrong. Please try again.');
+  if (!settings.enabled || settings.signup === 'off') return back('signups-off');
+  if (String(form.get('_hp') ?? '')) return back('failed');
   const name = String(form.get('name') ?? '').trim().slice(0, 100);
   const email = String(form.get('email') ?? '').trim().toLowerCase().slice(0, 254);
   const password = String(form.get('password') ?? '');
-  if (!name) return back('Enter your name.');
-  if (!EMAIL.test(email)) return back('Enter your email address.');
-  if (password.length < 10) return back('Use a password of at least 10 characters.');
-  if (password !== String(form.get('confirm') ?? '')) return back('The two passwords don’t match.');
+  if (!name) return back('name');
+  if (!EMAIL.test(email)) return back('email');
+  if (password.length < 10) return back('short');
+  if (password !== String(form.get('confirm') ?? '')) return back('mismatch');
 
-  if (await userByEmail(email)) return back('That email already has an account. Sign in, or reset your password.');
+  if (!(await maySignUp(request))) return back('sign-up-limit');
+  // An address with an account: answered as a new sign-up is (with confirmation on), its owner told.
+  if (await userByEmail(email)) {
+    await sendAccountExists(email, url.origin);
+    return redirect(accountUrl({ m: 'confirm' }), 303);
+  }
   const user = await createUser({ email, name, password }).catch((e: Error) => e);
-  if (user instanceof Error) return back(user.message);
+  if (user instanceof Error) {
+    console.error(`members: sign-up failed: ${user.message}`);
+    return back('failed');
+  }
   const status = settings.signup === 'open' ? 'active' : 'pending';
   const db = serviceClient();
   const { error: e2 } = await db.from('members').upsert({ user_id: user.id, email, name, level: settings.signupLevel ?? '', status }, { onConflict: 'user_id', ignoreDuplicates: true });
-  if (e2) return back(e2.message);
+  if (e2) {
+    console.error(`members: sign-up failed: ${e2.message}`);
+    return back('failed');
+  }
   const admin = env('FORMS_ADMIN_EMAIL') || site.adminEmail;
   if (admin) {
     const html = `<p>${esc(name)} (${esc(email)}) created an account${status === 'pending' ? '. It is waiting for approval' : ''}.</p><p><a href="${url.origin}/admin/members/">Members</a></p>`;
@@ -54,7 +70,7 @@ export const POST: APIRoute = async ({ request, redirect, url }) => {
   }
   const after = status === 'active' ? next : '';
   if (confirmEmail()) {
-    await sendConfirmation(email, url.origin, after).catch((e) => console.error(`members: confirmation email failed: ${e.message}`));
+    await sendConfirmation(email, url.origin, after);
     return redirect(accountUrl({ m: 'confirm' }), 303);
   }
   const signedIn = await signIn(email, password, request);

@@ -32,7 +32,7 @@ If signing in doesn't work, the screen says why:
 | Message | What to do |
 | --- | --- |
 | That email and password don't match an account. | Check the email address and try the password again (capital letters count). Or set a new password (below). |
-| Too many tries. Please wait a while and try again later. | After 10 wrong tries in 15 minutes, signing in waits for a while, even with the right password. Wait, or set a new password. |
+| Too many tries. Please wait a while and try again later. | After 10 wrong tries in 15 minutes from the same place (the same network), signing in from there waits for a while, even with the right password. Wait, or set a new password. |
 | This account does not have editor access. | This is a member's account, or one without access to the admin. Ask an admin to give you the editor role. |
 
 ### Forgot your password?

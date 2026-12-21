@@ -3,6 +3,7 @@
 // (src/lib/demo/words.ts, kept as hashes so the repository doesn't spell them out; `wordHash`). It reads
 // every string a request carries, JSON or a form, decoded, so escapes don't hide them. Safe in the browser.
 import { BLOCKED_HASHES, BLOCKED_STEMS } from './words';
+import { decodeRefsDeep } from '../text/script-url';
 
 export type Blocked = 'markup' | 'words';
 
@@ -51,15 +52,6 @@ export function offensive(text: string): boolean {
   return false;
 }
 
-/** HTML's character references decoded (named ones a script could hide in, and numeric ones). */
-const char = (n: number) => (n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : ' ');
-function decodeRefs(s: string): string {
-  return s
-    .replace(/&#x([0-9a-f]{1,8});?/gi, (_, h) => char(Number.parseInt(h, 16)))
-    .replace(/&#(\d{1,8});?/g, (_, d) => char(Number(d)))
-    .replace(/&(colon|tab|newline|lpar|rpar|sol|period|quot|apos|lt|gt|amp);?/gi, (_, n) => ({ colon: ':', tab: '\t', newline: '\n', lpar: '(', rpar: ')', sol: '/', period: '.', quot: '"', apos: "'", lt: '<', gt: '>', amp: '&' })[n.toLowerCase() as 'colon'] ?? ' ');
-}
-
 const TAGS = /<\s*\/?\s*(script|iframe|frame|frameset|object|embed|applet|style|link|meta|base|form|svg|math|template|noscript)\b/i;
 // An event handler attribute anywhere, not only up to a tag's first `>`: a `>` inside a quoted value
 // (`<img alt=">" onerror=...>`) doesn't end the tag for a browser, so no pattern may assume it does.
@@ -69,7 +61,8 @@ const URL_SCHEMES = /(javascript|vbscript|livescript)\s*:|data\s*:\s*text\/html/
 /** Whether the text is markup that could run script: script-carrying tags, event handlers, script addresses. */
 export function unsafeMarkup(text: string): boolean {
   if (/srcdoc\s*=/i.test(text)) return true;
-  const decoded = decodeRefs(text);
+  // Decoded until nothing changes, with any number of leading zeros: browsers read `&#0000106;` as `j`.
+  const decoded = decodeRefsDeep(text);
   if (TAGS.test(decoded) || HANDLER.test(decoded)) return true;
   // Addresses are read with the spaces and controls browsers skip taken out.
   return URL_SCHEMES.test(decoded.replace(/[\s\u0000-\u001f]+/g, ''));

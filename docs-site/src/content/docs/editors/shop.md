@@ -218,8 +218,11 @@ Click **New discount**, or a discount to change it. Its settings:
 Click **Make discount** or **Save discount**. **Delete** removes it. Orders that used it keep its code.
 
 An order takes one discount: the code the buyer typed, if the order fits it, else the automatic discount
-that saves the most. A code that doesn't fit says why (too small an order, expired, used up, members
-only). The site shares the discount out over the items it applies to, and works out tax after it.
+that saves the most. A code that exists and the buyer may use says why it doesn't fit the order (too
+small an order, nothing in the cart it applies to). Any other code (unknown, expired or not started, used
+up, members only, or used already by that email) gets the same answer, "That code can't be used.", so
+nobody can find codes by guessing. After 20 different codes that can't be used, a visitor can't try
+another for 10 minutes. The site shares the discount out over the items it applies to, and works out tax after it.
 
 ## Shop stats
 

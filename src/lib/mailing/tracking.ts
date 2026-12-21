@@ -18,18 +18,24 @@ export interface ClickRequest {
   country: string;
 }
 
-/** Record a click; where to send the visitor (null: no such link). */
+/**
+ * Record a click; where to send the visitor (null: no such link, or its campaign never started sending).
+ * A click is recorded only for a recipient's own token on a campaign sent to them; any other address of
+ * the link (a forged or edited token) is sent on without one, so made-up clicks can't fill the table.
+ */
 export async function recordClick(db: Db, r: ClickRequest): Promise<string | null> {
-  const { data: link } = await db.from('campaign_links').select('id, campaign_id, url, kind').eq('id', r.linkId).maybeSingle();
-  if (!link) return null;
+  const { data: link } = await db.from('campaign_links').select('id, campaign_id, url, kind, campaigns(started_at)').eq('id', r.linkId).maybeSingle();
+  if (!link || !(link as { campaigns?: { started_at?: string | null } | null }).campaigns?.started_at) return null;
   const contact = verify('click', r.ct);
+  const sent = contact ? (await db.from('campaign_sends').select('contact_id').eq('campaign_id', link.campaign_id).eq('contact_id', contact).neq('status', 'dropped').limit(1)).data?.length : 0;
+  if (!contact || !sent) return link.kind === 'honeypot' ? `${mailOrigin()}/` : String(link.url);
   const { data: click, error } = await db
     .from('link_clicks')
     .insert({ link_id: link.id, campaign_id: link.campaign_id, contact_id: contact, method: r.method === 'HEAD' ? 'HEAD' : 'GET', user_agent: r.userAgent.slice(0, 500), ip_prefix: ipPrefix(r.ip), country: r.country.slice(0, 8), scanner_ip: scannerAddress(r.ip) })
     .select('id')
     .single();
   if (error) console.error(`mailing: click not recorded: ${error.message}`);
-  else if (contact) await rejudgeSend(db, Number(link.campaign_id), contact).catch((e) => console.error(`mailing: click judging failed: ${e.message}`));
+  else await rejudgeSend(db, Number(link.campaign_id), contact).catch((e) => console.error(`mailing: click judging failed: ${e.message}`));
   if (link.kind === 'honeypot') return `${mailOrigin()}/`;
   return click && r.method !== 'HEAD' ? withSeen(String(link.url), Number(click.id)) : String(link.url);
 }

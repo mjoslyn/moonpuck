@@ -9,6 +9,16 @@ export const esc = (s: unknown) =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#039;');
 
+/** A value as JSON for an attribute (data-*). Every `&` is encoded, existing entities included (unlike `esc`),
+ *  so what the browser decodes is the JSON exactly and text that held `&quot;` can't end a string in it. */
+export const jsonAttr = (v: unknown) =>
+  JSON.stringify(v ?? null)
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+
 /** Interleave saved markup chunks with rendered inner blocks. */
 export function interleave(chunks: string[], children: string[]): string {
   if (chunks.length === children.length + 1) {

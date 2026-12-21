@@ -2,10 +2,11 @@
 // panel and the campaign screen. GET ?entry=<id> or ?campaign=<id>: its comments, open first, with who
 // resolved each; GET ?people: the editors and admins to @mention (src/lib/share/mentions.ts), whom an
 // added comment emails. POST { action: 'add', entry or campaign, block?, body } (as the editor), or
-// { action: 'resolve' | 'reopen' | 'delete', id }. Only for what this editor can read; doesn't clear the
-// page cache.
+// { action: 'resolve' | 'reopen' | 'delete', id }. Only for what this editor can read (on a demo, an
+// editor's own comments only); doesn't clear the page cache.
 import type { APIRoute } from 'astro';
 import { siteDb } from '../../../lib/db/site';
+import { isDemo } from '../../../lib/env';
 import type { ShareSubject } from '../../../lib/share/links';
 import { afterAnswer } from '../../../lib/platform';
 import { mailOrigin } from '../../../lib/mailing/contacts';
@@ -29,7 +30,9 @@ export const GET: APIRoute = async ({ url, locals }) => {
   const subject = subjectFrom({ entry: url.searchParams.get('entry'), campaign: url.searchParams.get('campaign') });
   if (!subject) return new Response('Which page or newsletter?', { status: 400 });
   if (!(await readable(locals.db, subject))) return new Response('Not found', { status: 404 });
-  const comments = await commentsOf(subject);
+  // On a demo an editor sees only their own comments (DEMO_PRIVATE): the rest are other visitors'.
+  const own = isDemo() && locals.user.role !== 'admin';
+  const comments = (await commentsOf(subject)).filter((c) => !own || c.author_id === locals.user.id);
   const ids = [...new Set(comments.map((c) => c.resolved_by).filter(Boolean))] as string[];
   const { data: people } = ids.length ? await siteDb().from('profiles').select('id, display_name').in('id', ids) : { data: [] };
   const names = new Map((people ?? []).map((p: any) => [p.id, p.display_name ?? '']));
@@ -48,8 +51,9 @@ export const POST: APIRoute = async ({ request, locals }) => {
   }
   if (['resolve', 'reopen', 'delete'].includes(body.action)) {
     const id = Number(body.id);
-    const { data: c } = await siteDb().from('share_comments').select('entry_id, campaign_id').eq('id', id).maybeSingle();
+    const { data: c } = await siteDb().from('share_comments').select('entry_id, campaign_id, author_id').eq('id', id).maybeSingle();
     if (!c || !(await readable(locals.db, subjectOfComment(c)))) return new Response('Not found', { status: 404 });
+    if (isDemo() && locals.user.role !== 'admin' && c.author_id !== locals.user.id) return new Response('Not found', { status: 404 });
     if (body.action === 'delete') await deleteComment(id);
     else await setCommentStatus(id, body.action === 'resolve' ? 'resolved' : 'open', locals.user.id);
     return Response.json({ ok: true }, { headers: NO_STORE });

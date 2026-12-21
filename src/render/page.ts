@@ -178,6 +178,13 @@ export async function resolve(url: URL, loader: Loader): Promise<Queried> {
 export const PERSONAL_PARAMS = ['order', 'tickets', 'donation', 'plan'];
 export const keepOutOfSearch = (url: URL, locked?: boolean) => !!locked || PERSONAL_PARAMS.some((k) => url.searchParams.has(k));
 
+/** Address values that are someone's secret (an order's, gift's or monthly gift's token, a form payment's
+ *  return, a signed mailing link, a password or confirmation token): a page opened with one gets no code
+ *  snippets (analytics there would record the address) and tells other sites nothing of where a visitor
+ *  came from (the catch-all route's Referrer-Policy). */
+export const TOKEN_PARAMS = ['order', 'donation', 'plan', 'form_payment', 't', 'confirm', 'confirming', 'token'];
+export const carriesToken = (url: URL) => TOKEN_PARAMS.some((k) => url.searchParams.has(k));
+
 /** Mailing's built-in pages: a page holding one block. */
 const MAILING_PAGES: Record<string, { slug: string; title: string; block: { type: string; attrs: Record<string, unknown> } }> = {
   [SUBSCRIBE_PATH]: { slug: SUBSCRIBE_PATH.split('/').filter(Boolean).pop()!, title: 'Subscribe', block: { type: 'subscribe', attrs: { heading: 'Get our email', showName: true } } },
@@ -406,8 +413,9 @@ export async function renderRequest(url: URL, db: Db, form?: FormResult, preview
   const css = [...new Set(ctx.css)].join('');
   const pre = vendorCss(ctx).map((b) => `<link rel="stylesheet" id="${b}-css" href="${VENDOR_CSS[b]}" media="all" />\n`).join('');
   const site = settings.site ?? {};
-  // Settings > Code snippets (src/lib/snippets.ts), as written; not on previews.
-  const snippets: CodeSnippets = preview ? {} : (site.snippets ?? {});
+  // Settings > Code snippets (src/lib/snippets.ts), as written; not on previews, nor on a page whose address
+  // carries a token (TOKEN_PARAMS), which analytics in a snippet would record.
+  const snippets: CodeSnippets = preview || carriesToken(url) ? {} : (site.snippets ?? {});
   const icons = site.icons ?? {};
 
   // Footer scripts: those the blocks added, arranged (and added to) by the site; then the editor bar

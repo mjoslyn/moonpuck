@@ -1,4 +1,5 @@
 ---
+import { flashParams, readFlash } from '../../../../lib/admin/flash';
 // A contact: their status, how and when they agreed, their lists (admins change them), notes, and what
 // they were sent: each campaign with its delivery, opens and clicks (each click's verdict and why).
 // Admins can unsubscribe or erase them. Actions post to /api/admin/mailing/contacts.
@@ -10,7 +11,7 @@ const db = Astro.locals.db;
 const isAdmin = Astro.locals.user?.role === 'admin';
 const id = Number(Astro.params.id);
 const { data: contact } = await db.from('contacts').select('*').eq('id', id).maybeSingle<Contact>();
-if (!contact) return Astro.redirect('/admin/mailing-lists/?tab=contacts&error=No%20such%20contact.');
+if (!contact) return Astro.redirect(`/admin/mailing-lists/?tab=contacts&${flashParams('error', 'No such contact.')}`);
 const [{ data: lists }, { data: rows }, { data: sends }, { data: clicks }, { data: member }, { data: siteRow }] = await Promise.all([
   db.from('mail_lists').select('*').order('sort').order('id'),
   db.from('contact_lists').select('list_id, status, subscribed_at, unsubscribed_at').eq('contact_id', id),
@@ -26,8 +27,8 @@ const status = new Map((rows ?? []).map((r) => [Number(r.list_id), r]));
 const waiting = (rows ?? []).some((r) => r.status === 'pending');
 const when = (s?: string | null) => (s ? new Date(s).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: SITE_TZ }) : '');
 const input = 'rounded border border-admin-ink/15 bg-white px-2 py-1 text-sm outline-none focus:border-admin-accent';
-const ok = Astro.url.searchParams.get('ok');
-const error = Astro.url.searchParams.get('error');
+const ok = readFlash(Astro.url, 'ok');
+const error = readFlash(Astro.url, 'error');
 const VERDICT: Record<string, string> = { human: 'Person (confirmed)', likely_human: 'Likely a person', machine: 'Machine' };
 ---
 <Admin title={`${contact.email} · Mailing Lists`}>

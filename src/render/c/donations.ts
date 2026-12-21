@@ -6,8 +6,8 @@
 // those pages are never cached. public/assets/js/donate.js shows the fee and the button's amount as the
 // donor chooses; the form works without it.
 import type { Renderer, RenderCtx } from '../env';
-import { esc } from '../html';
-import { attrs, escAttr, styleDecls } from './style';
+import { esc, jsonAttr } from '../html';
+import { attrs, escAttr, escUrl, styleDecls } from './style';
 import { formatMoney } from '../../lib/payments/money';
 import { coverFee, coversFees, DEFAULT_NEWS_LABEL, donateMessage, donationSettings, goalOf, type DonationSettings } from '../../lib/donations/config';
 import type { GoalTotal } from '../../lib/donations/totals';
@@ -142,7 +142,7 @@ const donate: Renderer = (b, env) => {
   const hp = `<div class="c-field is-hp" aria-hidden="true"><label for="${id}-hp">Leave this empty</label><input id="${id}-hp" name="_hp" type="text" tabindex="-1" autocomplete="off" /></div>`;
   const button = a.button || 'Donate';
   const form =
-    `<form class="c-donate__form" method="post" action="/api/donations/checkout" data-donate="${escAttr(JSON.stringify({ currency: cur, feePercent: s.feePercent, feeFixed: s.feeFixed, button }))}">` +
+    `<form class="c-donate__form" method="post" action="/api/donations/checkout" data-donate="${jsonAttr({ currency: cur, feePercent: s.feePercent, feeFixed: s.feeFixed, button })}">` +
     `<input type="hidden" name="page" value="${escAttr(ctx.queried.url.pathname)}" /><input type="hidden" name="goal" value="${escAttr(goal)}" /><input type="hidden" name="campaign" value="" />` +
     frequency + amountField + fee + people + dedication + `<div class="c-donate__ticks">${anonymous}${news}</div>` + hp +
     `<div class="c-donate__footer"><button type="submit" class="c-button__link c-donate__submit">${esc(button)}${first ? ` <span data-total>${esc(short(first, cur))}</span>` : ''}</button></div>` +
@@ -165,7 +165,7 @@ const progress: Renderer = (b, env) => {
   const line = `<p class="c-progress__raised"><strong>${esc(short(t.raised, cur))}</strong> raised${goal.target ? ` of ${esc(short(goal.target, cur))}` : ''}</p>`;
   const bar = goal.target ? `<div class="c-progress__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="${escAttr(`${pct}% of the goal`)}"><span style="width:${pct}%"></span></div>` : '';
   const more = [a.showDonors !== false && t.donors ? `${t.donors} ${t.donors === 1 ? 'donor' : 'donors'}` : '', goal.target && a.showPercent !== false ? `${pct}% of the goal` : ''].filter(Boolean).join(' · ');
-  const link = a.buttonUrl ? `<p class="c-progress__cta"><a class="c-button__link" href="${escAttr(a.buttonUrl)}">${esc(a.button || 'Donate')}</a></p>` : '';
+  const link = a.buttonUrl ? `<p class="c-progress__cta"><a class="c-button__link" href="${escUrl(a.buttonUrl)}">${esc(a.button || 'Donate')}</a></p>` : '';
   return `<section ${attrs(['c-progress', a.className], styleDecls(a.style), { id: a.anchor })}>${heading}${line}${bar}${more ? `<p class="c-progress__more">${esc(more)}</p>` : ''}${link}</section>`;
 };
 

@@ -21,6 +21,8 @@ const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 const DAY = 86_400_000;
 /** The most rows site_stats keeps for one day (pages, links and referrers together). */
 export const STATS_DAY_ROWS = 5000;
+/** The most visitors site_stat_visitors keeps for one day; past it, new ones aren't counted. */
+export const STATS_DAY_VISITORS = 20_000;
 
 /** The same database, as the server (for the functions that ran with the owner's rights). */
 const serviceDb = (exec: SqliteExecutor) => new Db(exec.as(SERVICE));
@@ -174,7 +176,9 @@ export const FUNCTIONS: Record<string, Fn> = {
       await count('view', path, '');
       // A visitor once a day: by their cookie's hash (`cookie`, kept for unique and returning visitors over
       // a range) or the day's hash of their address and browser.
-      if (a.visitor && (await exec.changes('INSERT INTO site_stat_visitors (day, hash, cookie) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING', [day, String(a.visitor).slice(0, 64), a.cookie ? 1 : 0]))) await count('visitor', '', '');
+      // A day keeps at most STATS_DAY_VISITORS of them, checked in the insert.
+      const visitorRow = `INSERT INTO site_stat_visitors (day, hash, cookie) SELECT ?1, ?2, ?3 WHERE (SELECT count(*) FROM site_stat_visitors WHERE day = ?1) < ?4 ON CONFLICT DO NOTHING`;
+      if (a.visitor && (await exec.changes(visitorRow, [day, String(a.visitor).slice(0, 64), a.cookie ? 1 : 0, STATS_DAY_VISITORS]))) await count('visitor', '', '');
       if (a.referrer) await count('referrer', '', String(a.referrer));
       if (a.campaign) await count('campaign', '', String(a.campaign));
       return null;
@@ -293,9 +297,11 @@ export const FUNCTIONS: Record<string, Fn> = {
    * A shop order (src/lib/shop/orders.ts), inserted only if every line whose stock is counted has that
    * many left (on hand less what unexpired holds and paid orders not yet taken off have) and the buyer is
    * within their share, in the one statement that inserts it: two checkouts can't both take the last one.
-   * With `p_limits.discount`, the discount's uses are checked in it too. Refused: `{ ok: false, client }`
-   * for the buyer's share, `{ ok: false, discount }` for a discount used up, else `{ ok: false, line }` (the
-   * first line short, and how many are left of it).
+   * With `p_limits.discount`, the discount's uses are checked in it too. `p_limits.client`: orders not paid
+   * for in an hour (`orders`) and units of counted lines held unpaid now, this order's included (`held`),
+   * each by email and by address. Refused: `{ ok: false, client }` for the buyer's orders, `{ ok: false,
+   * held }` for the units they hold, `{ ok: false, discount }` for a discount used up, else `{ ok: false,
+   * line }` (the first line short, and how many are left of it).
    */
   shop_order_create: {
     async run(exec, a) {
@@ -310,7 +316,7 @@ export const FUNCTIONS: Record<string, Fn> = {
         member_id: order.member_id || null, ip: String(order.ip ?? ''), expires_at: order.expires_at || null, paid_at: order.paid_at || null,
         discount_id: order.discount_id || null, discount_code: String(order.discount_code ?? ''), campaign: String(order.campaign ?? ''), home: String(order.home ?? ''),
       };
-      const client = limits.client as { orders: number } | undefined;
+      const client = limits.client as { orders: number; held?: number } | undefined;
       const discount = limits.discount as { id: number; max: number | null; once: boolean } | undefined;
       // A discount's uses: its paid orders and unexpired holds, in all and (once per email) by this buyer.
       const discountConds = (add: (v: unknown) => string) => {
@@ -329,6 +335,14 @@ export const FUNCTIONS: Record<string, Fn> = {
         const orders = (who: string) => `(SELECT count(*) FROM shop_orders AS o WHERE ${who} AND o.created_at >= ${hour} AND ${unpaid}) < ${add(client.orders)}`;
         return [orders(`lower(o.email) = lower(${add(row.email)})`), ...(row.ip ? [orders(`o.ip = ${add(row.ip)}`)] : [])];
       };
+      // Units of counted lines one buyer holds unpaid now (unexpired holds), with this order's.
+      const want = lines.reduce((n, l) => n + (l.track ? l.quantity : 0), 0);
+      const heldConds = (add: (v: unknown) => string) => {
+        if (client?.held == null || !want) return [];
+        const holds = (who: string) =>
+          `(SELECT coalesce(sum(CAST(json_extract(l.value, '$.quantity') AS INTEGER)), 0) FROM shop_orders AS o, json_each(o.lines) AS l WHERE ${who} AND o.status = 'pending' AND o.expires_at > ${add(now())} AND json_extract(l.value, '$.track')) + ${add(want)} <= ${add(client.held)}`;
+        return [holds(`lower(o.email) = lower(${add(row.email)})`), ...(row.ip ? [holds(`o.ip = ${add(row.ip)}`)] : [])];
+      };
       const left = (add: (v: unknown) => string, product: number, variant: string) => {
         const p = add(product);
         const v = add(variant);
@@ -338,13 +352,19 @@ export const FUNCTIONS: Record<string, Fn> = {
         return `(${onHand} - ${taken})`;
       };
       const tracked = lines.filter((l) => l.track);
-      const made = await exec.as(SERVICE).insertIf('shop_orders', row, (add) => ['1', ...clientConds(add), ...discountConds(add), ...tracked.map((l) => `${left(add, l.product, l.variant)} >= ${add(l.quantity)}`)].join(' AND '));
+      const made = await exec.as(SERVICE).insertIf('shop_orders', row, (add) => ['1', ...clientConds(add), ...heldConds(add), ...discountConds(add), ...tracked.map((l) => `${left(add, l.product, l.variant)} >= ${add(l.quantity)}`)].join(' AND '));
       if (made) return { ok: true, id: made.id as number };
       if (client) {
         const values: unknown[] = [];
         const add = (v: unknown) => (values.push(v), `?${values.length}`);
         const [r] = await exec.rows<{ ok: number }>(`SELECT ${clientConds(add).join(' AND ')} AS ok`, values);
         if (!r?.ok) return { ok: false, client: true };
+      }
+      if (heldConds(() => '0').length) {
+        const values: unknown[] = [];
+        const add = (v: unknown) => (values.push(v), `?${values.length}`);
+        const [r] = await exec.rows<{ ok: number }>(`SELECT ${heldConds(add).join(' AND ')} AS ok`, values);
+        if (!r?.ok) return { ok: false, held: true };
       }
       if (discount) {
         const values: unknown[] = [];

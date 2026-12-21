@@ -11,7 +11,7 @@ import { formatMoney } from '../payments/money';
 import { sendMail } from '../forms/mail';
 import { site, SITE_TZ } from '../site';
 import { env } from '../env';
-import { buyerAddress, newCode, newToken, siteOrigin } from '../tickets/orders';
+import { ADDRESS_PER_MINUTE, buyerAddress, newCode, newToken, siteOrigin } from '../tickets/orders';
 import { mailingOn } from '../mailing/config';
 import { signUp } from '../mailing/contacts';
 import { campaignKey, statsDay } from '../stats';
@@ -155,10 +155,16 @@ export async function startDonation(body: Record<string, unknown>, origin: strin
   const total = amount + fee;
 
   const since = new Date(Date.now() - 3600_000).toISOString();
-  // Checkouts started (still unpaid), not monthly payments recorded or gifts already through.
-  const { count: recent } = await db.from('donations').select('id', { count: 'exact', head: true }).eq('status', 'pending').gte('created_at', new Date(Date.now() - 60_000).toISOString());
-  if ((recent ?? 0) >= MAX_PER_MINUTE) return fail('busy');
+  // Checkouts started (still unpaid), not monthly payments recorded or gifts already through: one
+  // address's share of a minute first, then all.
+  const minute = new Date(Date.now() - 60_000).toISOString();
   const address = buyerAddress(ip);
+  if (address) {
+    const { count: mine } = await db.from('donations').select('id', { count: 'exact', head: true }).eq('ip', address).eq('status', 'pending').gte('created_at', minute);
+    if ((mine ?? 0) >= ADDRESS_PER_MINUTE) return fail('busy');
+  }
+  const { count: recent } = await db.from('donations').select('id', { count: 'exact', head: true }).eq('status', 'pending').gte('created_at', minute);
+  if ((recent ?? 0) >= MAX_PER_MINUTE) return fail('busy');
   const byEmail = await db.from('donations').select('id', { count: 'exact', head: true }).eq('email', email).eq('status', 'pending').gte('created_at', since);
   const byIp = address ? await db.from('donations').select('id', { count: 'exact', head: true }).eq('ip', address).eq('status', 'pending').gte('created_at', since) : { count: 0 };
   if ((byEmail.count ?? 0) >= DONOR_PER_HOUR || (byIp.count ?? 0) >= DONOR_PER_HOUR) return fail('limit');

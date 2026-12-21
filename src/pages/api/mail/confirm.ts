@@ -9,8 +9,8 @@ import { sign, verify } from '../../../lib/mailing/tokens';
 export const POST: APIRoute = async ({ request, redirect }) => {
   const form = await request.formData();
   const id = verify('confirm', form.get('confirm'));
-  if (!id) return redirect(`${PREFERENCES_PATH}?error=${encodeURIComponent('That link isn’t valid. Sign up again for a new one.')}`, 303);
+  if (!id) return redirect(`${PREFERENCES_PATH}?error=bad-confirm`, 303);
   const contact = await confirm(serviceClient(), id);
-  if (!contact) return redirect(`${PREFERENCES_PATH}?error=${encodeURIComponent('That subscription no longer exists. Sign up again.')}`, 303);
+  if (!contact) return redirect(`${PREFERENCES_PATH}?error=gone`, 303);
   return redirect(`${PREFERENCES_PATH}?t=${sign('manage', id)}&m=confirmed`, 303);
 };

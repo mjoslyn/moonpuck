@@ -1,4 +1,5 @@
 ---
+import { readFlash } from '../../../lib/admin/flash';
 import Admin from '../../../layouts/Admin.astro';
 import { SITE_TZ } from '../../../lib/site';
 import { serviceClient } from '../../../lib/db/site';
@@ -20,8 +21,8 @@ const users = list
   .map((u) => ({ id: u.id, email: u.email ?? '', name: byId.get(u.id)?.display_name ?? '', ownHandle: byId.get(u.id)?.handle ?? '', handle: handles.get(u.id) ?? '', role: byId.get(u.id)?.role ?? 'viewer', lastSignIn: u.lastSignInAt, invited: waiting.has(u.id) }))
   .sort((a, b) => (a.role === b.role ? a.email.localeCompare(b.email) : ['admin', 'editor', 'viewer'].indexOf(a.role) - ['admin', 'editor', 'viewer'].indexOf(b.role)));
 const me = Astro.locals.user.id;
-const ok = Astro.url.searchParams.get('ok');
-const error = Astro.url.searchParams.get('error');
+const ok = readFlash(Astro.url, 'ok');
+const error = readFlash(Astro.url, 'error');
 const ROLE_LABELS: Record<string, string> = { admin: 'Admin', editor: 'Editor', viewer: 'No access' };
 const when = (s?: string | null) => (s ? new Date(s).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: SITE_TZ }) : '');
 ---

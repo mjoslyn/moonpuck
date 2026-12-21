@@ -7,7 +7,7 @@ import type { Renderer, RenderCtx } from '../env';
 import type { QueryArgs } from '../../lib/data';
 import type { PuckItem } from '../../lib/puck/types';
 import { eachBlock } from '../../lib/puck/tree';
-import { esc } from '../html';
+import { esc, jsonAttr } from '../html';
 import { decodeEntities } from '../../lib/text/entities';
 import { isTaxonomy, taxonomyLabel, typeDef } from '../../lib/site';
 import { byTermOrder } from '../../lib/permalink';
@@ -71,7 +71,7 @@ export const collectionFilters: Renderer = (b, env) => {
   const listing = ctx.data.get('main-listing') as string | undefined;
   const postType = ctx.queried.postType ?? ctx.data.get('main-type');
   const def = typeof postType === 'string' ? typeDef(postType) : undefined;
-  const json = (v: unknown) => esc(JSON.stringify(v));
+  const json = jsonAttr;
 
   let o = `<form class="c-filters${a.className ? ` ${esc(a.className)}` : ''}" method="get" action="${esc(path)}" data-filters${listing ? ` data-target="${esc(listing)}"` : ''}`;
   if (spec.searchParam && a.suggest !== false) {

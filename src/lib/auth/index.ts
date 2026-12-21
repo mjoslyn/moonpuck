@@ -14,6 +14,7 @@ import { siteDb } from '../db/site';
 import { env } from '../env';
 import { onceReady } from '../once-ready';
 import { attemptWorked, clearAttempts, takeAttempt } from './attempts';
+import { AUTH_MESSAGES, type AuthCode } from './messages';
 
 /** The signed-in person, as the site reads them. */
 export interface AuthUser {
@@ -163,9 +164,22 @@ export function redirectWith(location: string, cookies: string[], status = 303):
   return new Response(null, { status, headers });
 }
 
-type SignIn = { ok: true; cookies: string[]; user: AuthUser } | { ok: false; error: string; unconfirmed?: AuthUser };
+/** A failed sign-in's `error` is a code (src/lib/auth/messages.ts: `authMessage` gives its words). */
+type SignIn = { ok: true; cookies: string[]; user: AuthUser } | { ok: false; error: AuthCode; unconfirmed?: AuthUser };
 
-const TOO_MANY = 'Too many tries. Please wait a while and try again later.';
+/** A hash of a password nobody has, made once per instance (the value, never a promise, which workerd
+ * would leave unsettled for requests after the one that made it). */
+let dummyHash = '';
+
+/** Check a password against a hash, or, with none (no such account, or one without a password), against
+ * a hash of nothing, so the answer takes as long either way and doesn't say whether the account exists. */
+async function passwordMatches(hash: string | null | undefined, password: string): Promise<boolean> {
+  const ctx = await context();
+  if (hash) return ctx.password.verify({ hash, password });
+  if (!dummyHash) dummyHash = await ctx.password.hash(randomBytes(18).toString('base64url'));
+  await ctx.password.verify({ hash: dummyHash, password });
+  return false;
+}
 
 /** Sign in with a password: the session's cookies, or why not. Tries are limited per address and per
  * visitor (src/lib/auth/attempts.ts), each counted before the password is checked and taken back when it
@@ -174,19 +188,18 @@ const TOO_MANY = 'Too many tries. Please wait a while and try again later.';
  * account only here, with its password: whoever holds the link and the password is its owner. */
 export async function signIn(email: string, password: string, request: Request, limited = true, confirm = ''): Promise<SignIn> {
   const attempt = limited ? await takeAttempt('sign-in', email, request) : null;
-  if (limited && !attempt) return { ok: false, error: TOO_MANY };
-  const failed = { ok: false as const, error: 'That email and password don’t match an account.' };
+  if (limited && !attempt) return { ok: false, error: 'too-many' };
+  const failed = { ok: false as const, error: 'wrong' as const };
   const found = await userByEmail(email);
-  if (!found) return failed;
   const ctx = await context();
-  const account = await ctx.internalAdapter.findCredentialAccount(found.id);
-  if (!account?.password || !(await ctx.password.verify({ hash: account.password, password }))) return failed;
+  const account = found ? await ctx.internalAdapter.findCredentialAccount(found.id) : null;
+  if (!(await passwordMatches(account?.password, password)) || !found || !account?.password) return failed;
   await attemptWorked(attempt);
   if (!found.emailVerified && confirm && (await confirmTokenEmail(confirm)) === found.email.toLowerCase()) {
     await updateUser(found.id, { email_verified: true });
     found.emailVerified = true;
   }
-  if (confirmEmail() && !found.emailVerified) return { ok: false, error: 'Confirm your email address first: use the link we sent you.', unconfirmed: found };
+  if (confirmEmail() && !found.emailVerified) return { ok: false, error: 'unconfirmed', unconfirmed: found };
   if (account.password.startsWith('$2')) await ctx.internalAdapter.updatePassword(found.id, await ctx.password.hash(password));
   const res = await auth().api.signInEmail({ body: { email: found.email, password }, headers: request.headers, asResponse: true });
   if (!res.ok) return failed;
@@ -251,15 +264,15 @@ export async function setPassword(userId: string, password: string): Promise<voi
  * A signed-in person changing their password: the current one must match (its failures count as failed
  * sign-ins), and every other session the account has ends; this one stays.
  */
-export async function changePassword(request: Request, current: string, password: string): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function changePassword(request: Request, current: string, password: string): Promise<{ ok: true } | { ok: false; error: AuthCode }> {
   const s = hasSession(request) ? await auth().api.getSession({ headers: request.headers }).catch(() => null) : null;
-  if (!s?.user) return { ok: false, error: 'Sign in again to change your password.' };
+  if (!s?.user) return { ok: false, error: 'sign-in-again' };
   const ctx = await context();
   const account = await ctx.internalAdapter.findCredentialAccount(s.user.id);
   if (account?.password) {
     const attempt = await takeAttempt('sign-in', s.user.email, request);
-    if (!attempt) return { ok: false, error: TOO_MANY };
-    if (!(await ctx.password.verify({ hash: account.password, password: current }))) return { ok: false, error: 'Your current password isn’t right.' };
+    if (!attempt) return { ok: false, error: 'too-many' };
+    if (!(await ctx.password.verify({ hash: account.password, password: current }))) return { ok: false, error: 'current' };
     await attemptWorked(attempt);
   }
   await setPassword(s.user.id, password);
@@ -276,7 +289,7 @@ export async function checkPassword(request: Request, password: string): Promise
   const s = hasSession(request) ? await auth().api.getSession({ headers: request.headers }).catch(() => null) : null;
   if (!s?.user) return { ok: false, error: 'Sign in again first.' };
   const attempt = await takeAttempt('sign-in', s.user.email, request);
-  if (!attempt) return { ok: false, error: TOO_MANY };
+  if (!attempt) return { ok: false, error: AUTH_MESSAGES['too-many'] };
   const account = await (await context()).internalAdapter.findCredentialAccount(s.user.id);
   if (!account?.password || !(await (await context()).password.verify({ hash: account.password, password }))) return { ok: false, error: 'That password isn’t right.' };
   await attemptWorked(attempt);
@@ -335,11 +348,12 @@ export async function passwordTokenUser(token: string | null) {
  */
 export async function setPasswordWithToken(token: string, password: string, request: Request): Promise<SignIn> {
   const user = await passwordTokenUser(token);
-  if (!user) return { ok: false, error: 'That link has expired or was already used. Ask for a new one.' };
+  if (!user) return { ok: false, error: 'link' };
   try {
     await auth().api.resetPassword({ body: { token, newPassword: password } });
   } catch (e) {
-    return { ok: false, error: e instanceof APIError ? e.message : 'That link has expired or was already used. Ask for a new one.' };
+    if (e instanceof APIError) console.warn(`[auth] password not set: ${e.message}`);
+    return { ok: false, error: 'link' };
   }
   await updateUser(user.id, { invite: null, email_verified: true });
   await spendPasswordTokens(user.id);

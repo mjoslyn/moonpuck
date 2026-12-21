@@ -4,9 +4,10 @@ import Admin from '../../layouts/Admin.astro';
 import { siteDb } from '../../lib/db/site';
 import { MIN_PASSWORD, needsFirstAdmin, setupCodeNeeded } from '../../lib/admin/first-run';
 import { hasNoTemplates } from '../../lib/admin/seed';
+import { authMessage } from '../../lib/auth/messages';
 // The first admin, while the site has none (src/lib/admin/first-run.ts); otherwise the sign-in page.
 if (!(await needsFirstAdmin())) return Astro.redirect('/admin/login/');
-const error = Astro.url.searchParams.get('error');
+const error = authMessage(Astro.url.searchParams.get('error'));
 const email = Astro.url.searchParams.get('email') ?? '';
 const codeNeeded = setupCodeNeeded();
 const fresh = await hasNoTemplates(siteDb());

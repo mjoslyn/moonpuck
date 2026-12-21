@@ -100,21 +100,21 @@ describe('discountCandidates', () => {
   it('checks members, uses and once per email', async () => {
     await discount({ code: 'GOLD', value: 10, members_only: true, levels: ['gold'] });
     const gold = { user_id: 'u', email: 'm@example.org', name: 'M', level: 'gold', status: 'active' as const, expires_on: null };
-    expect((await discountCandidates(db, { code: 'GOLD' })).problem).toMatch(/members only/);
-    expect((await discountCandidates(db, { code: 'GOLD', member: { ...gold, level: 'silver' } })).problem).toMatch(/members only/);
+    expect((await discountCandidates(db, { code: 'GOLD' })).problem).toBe('That code can’t be used.');
+    expect((await discountCandidates(db, { code: 'GOLD', member: { ...gold, level: 'silver' } })).problem).toBe('That code can’t be used.');
     expect((await discountCandidates(db, { code: 'GOLD', member: gold })).problem).toBeUndefined();
-    expect((await discountCandidates(db, { code: 'NOPE' })).problem).toBe('This code isn’t valid.');
+    expect((await discountCandidates(db, { code: 'NOPE' })).problem).toBe('That code can’t be used.');
     // A code is matched as written: underscores are no wildcards, so a code can't be found out a letter at a time.
-    expect((await discountCandidates(db, { code: '____' })).problem).toBe('This code isn’t valid.');
-    expect((await discountCandidates(db, { code: 'G___' })).problem).toBe('This code isn’t valid.');
+    expect((await discountCandidates(db, { code: '____' })).problem).toBe('That code can’t be used.');
+    expect((await discountCandidates(db, { code: 'G___' })).problem).toBe('That code can’t be used.');
 
     const once = await discount({ code: 'ONCE', value: 10, once_per_email: true, max_uses: 2 });
     const order = { token: 't', code: 'C', status: 'paid', provider: 'free', name: 'A', email: 'ada@example.org', lines: [], quantity: 1, subtotal: 0, total: 0, currency: 'USD', discount_id: once, discount_code: 'ONCE' };
     await db.from('shop_orders').insert({ ...order, token: 'once-1', code: 'O1' });
-    expect((await discountCandidates(db, { code: 'ONCE', email: 'ADA@example.org' })).problem).toBe('You’ve already used this code.');
+    expect((await discountCandidates(db, { code: 'ONCE', email: 'ADA@example.org' })).problem).toBe('That code can’t be used.');
     expect((await discountCandidates(db, { code: 'ONCE', email: 'bo@example.org' })).problem).toBeUndefined();
     await db.from('shop_orders').insert({ ...order, token: 'once-2', code: 'O2', email: 'cy@example.org' });
-    expect((await discountCandidates(db, { code: 'ONCE', email: 'bo@example.org' })).problem).toBe('This code has been used up.');
+    expect((await discountCandidates(db, { code: 'ONCE', email: 'bo@example.org' })).problem).toBe('That code can’t be used.');
   });
   it('lists only automatic discounts that are on and running', async () => {
     await discount({ automatic: true, value: 5 });
@@ -142,7 +142,7 @@ describe('checkout with a discount', () => {
     await discount({ code: 'BIG', value: 10, min_subtotal: 5000 });
     const body = { lines: [{ product: a, variant: 'default', quantity: 1 }], name: 'Ada', email: 'ada@example.org', option: 'pickup:store' };
     expect(await startShopCheckout({ ...body, code: 'BIG' }, 'http://localhost')).toMatchObject({ error: 'discount', message: expect.stringContaining('at least') });
-    expect(await startShopCheckout({ ...body, code: 'WHAT' }, 'http://localhost')).toMatchObject({ error: 'discount', message: 'This code isn’t valid.' });
+    expect(await startShopCheckout({ ...body, code: 'WHAT' }, 'http://localhost')).toMatchObject({ error: 'discount', message: 'That code can’t be used.' });
 
     // The statement that makes the order counts the uses again.
     const one = await discount({ code: 'ONE', value: 10, max_uses: 1 });

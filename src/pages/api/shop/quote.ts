@@ -32,9 +32,10 @@ export const POST: APIRoute = async ({ request }) => {
   const destination = country && country !== '*' ? { country, state: country === 'US' && cleanPlace(`US-${state}`) ? state : (country === 'US' ? undefined : part('state', 60)), zip: part('zip', 20), city: part('city', 80), line1: part('line1', 120), line2: part('line2', 120) } : null;
   const option = typeof body?.option === 'string' ? body.option.slice(0, 120) : null;
   const settings = checkoutSettings(siteRow?.value?.shop);
-  // The code typed, else the automatic discounts this visitor may take.
-  const found = await discountCandidates(db, { code: typeof body?.code === 'string' ? body.code : null, member: viewer?.member });
-  const totals = await cartTotals(quote, { ...settings, tax: taxInForce(settings.tax, pickProvider(settings.provider)) }, { destination, option, discounts: found.discounts, code: found.code, codeProblem: found.problem, sources: shippingSources(settings, shopSettings(siteRow?.value).weightUnit, quote.currency, buyerAddress(clientIp(request))) });
+  const client = buyerAddress(clientIp(request));
+  // The code typed (its tries counted for this visitor), else the automatic discounts they may take.
+  const found = await discountCandidates(db, { code: typeof body?.code === 'string' ? body.code : null, member: viewer?.member, client });
+  const totals = await cartTotals(quote, { ...settings, tax: taxInForce(settings.tax, pickProvider(settings.provider)) }, { destination, option, discounts: found.discounts, code: found.code, codeProblem: found.problem, sources: shippingSources(settings, shopSettings(siteRow?.value).weightUnit, quote.currency, client) });
   // A download's stored path stays on the server (checkout copies it from the product): the buyer sees its name.
   const lines = quote.lines.map(({ download, ...l }) => (download ? { ...l, download: { name: download.name } } : l));
   return Response.json({ ...quote, lines, ...totals }, { headers: { 'Cache-Control': 'private, no-store' } });

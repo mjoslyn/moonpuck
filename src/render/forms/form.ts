@@ -61,7 +61,7 @@ function input(c: Ctx, f: Field): string {
       const current = f.type === 'checkbox' ? (Array.isArray(v) ? v : c.state ? [] : (f.choices ?? []).filter((x) => x.selected).map((x) => x.value)) : [text(v) || (c.state ? '' : f.choices?.find((x) => x.selected)?.value ?? '')];
       const name = f.type === 'checkbox' ? `${f.id}[]` : f.id;
       return `<div class="c-choices">${(f.choices ?? [])
-        .map((ch, i) => `<label class="c-choice" for="${id}-${i}"><input id="${id}-${i}" type="${f.type}" name="${name}" value="${esc(ch.value)}"${current.includes(ch.value) ? ' checked' : ''}${i === 0 ? describedBy(c, f) : ''} /><span>${ch.label}</span></label>`)
+        .map((ch, i) => `<label class="c-choice" for="${id}-${i}"><input id="${id}-${i}" type="${f.type}" name="${name}" value="${esc(ch.value)}"${current.includes(ch.value) ? ' checked' : ''}${i === 0 ? describedBy(c, f) : ''} /><span>${esc(ch.label)}</span></label>`)
         .join('')}</div>`;
     }
     case 'name': {

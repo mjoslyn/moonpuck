@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import type { AstroCookies } from 'astro';
-import { keepOutOfSearch, renderRequest, type PageResult } from '../render/page';
+import { carriesToken, keepOutOfSearch, renderRequest, type PageResult } from '../render/page';
 import { confirmAddress, redirectWith, sessionUser } from '../lib/auth';
 import { accountUrl, safeNext } from '../lib/members/account';
 import { viewerOf } from '../lib/members/viewer';
@@ -67,7 +67,7 @@ export const GET: APIRoute = async ({ url, request, cache, cookies }) => {
     if (done && signedIn) return redirectWith(new URL(accountUrl({ m: 'confirm-other' }), url).toString(), []);
     if (done) return redirectWith(new URL(accountUrl({ confirming: confirm, next: next || undefined }), url).toString(), []);
     const back = new URL(ACCOUNT_PATH, url);
-    if (!signedIn) back.searchParams.set('error', 'That link has expired. Sign in to get a new one.');
+    if (!signedIn) back.searchParams.set('error', 'confirm-expired');
     return redirectWith(back.toString(), []);
   }
   // Back from a form's checkout: its confirmation or the form again, for this visitor only (never cached).
@@ -105,6 +105,9 @@ export const GET: APIRoute = async ({ url, request, cache, cookies }) => {
       // Members-only pages and one visitor's order, checkout outcome, gift or monthly gift stay out of search engines; pages
       // personal for other reasons (member prices, a Members only block) are public pages.
       ...(keepOutOfSearch(url, result.locked) || commenter?.editor ? { 'X-Robots-Tag': 'noindex' } : {}),
+      // An address with a token (TOKEN_PARAMS) isn't sent on to other sites in Referer. same-origin, not
+      // no-referrer: that makes browsers send Origin: null on form posts, which the same-site check refuses.
+      ...(carriesToken(url) ? { 'Referrer-Policy': 'same-origin' } : {}),
     },
   });
 };

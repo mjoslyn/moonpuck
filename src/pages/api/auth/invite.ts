@@ -9,7 +9,7 @@ export const GET: APIRoute = async ({ url, redirect }) => {
   const res = await openInvite(url.searchParams.get('t'));
   if ('error' in res) {
     const to = new URL(passwordPage(res.to), url);
-    to.searchParams.set('error', res.error);
+    to.searchParams.set('error', 'invite');
     return redirect(to.pathname + to.search, 303);
   }
   return new Response(null, { status: 303, headers: { Location: passwordPage(res.to, await passwordToken(res.user.id)), 'Cache-Control': 'no-store' } });

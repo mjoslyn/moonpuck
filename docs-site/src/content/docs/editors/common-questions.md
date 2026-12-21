@@ -22,7 +22,7 @@ works. See [Signing in](/editors/#signing-in).
 ### It says "That email and password don't match an account."
 
 The email address or the password is wrong (capital letters count). Try again carefully, or click
-**Forgot your password?** to set a new one. After 10 wrong tries in 15 minutes, the screen says "Too many
+**Forgot your password?** to set a new one. After 10 wrong tries in 15 minutes from the same network, the screen says "Too many
 tries. Please wait a while and try again later." Wait a while before you try again.
 
 ### It says "This account does not have editor access."

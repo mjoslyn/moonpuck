@@ -3,7 +3,7 @@
 // taxonomy, the map follows a Filters block's choices of that taxonomy's terms (and their children);
 // "featured first" shows only featured entries until something is chosen.
 import type { Renderer, RenderCtx } from '../env';
-import { esc } from '../html';
+import { esc, jsonAttr } from '../html';
 import { permalink } from '../../lib/permalink';
 import { decodeEntities } from '../../lib/text/entities';
 import { activeFilters, type FilterSpec } from './filters';
@@ -62,7 +62,7 @@ export const mapBlock: Renderer = (b, { ctx }) => {
     featuredFirst: bool(a.featuredFirst),
   };
   const height = esc(String(a.height || '500px'));
-  return `<div class="c-map${a.className ? ` ${esc(a.className)}` : ''}" style="height:${height}" data-map="${esc(JSON.stringify(config))}" role="region" aria-label="Map"></div>`;
+  return `<div class="c-map${a.className ? ` ${esc(a.className)}` : ''}" style="height:${height}" data-map="${jsonAttr(config)}" role="region" aria-label="Map"></div>`;
 };
 
 export const MAP_RENDERERS: Record<string, Renderer> = { map: mapBlock };

@@ -4,7 +4,8 @@
 // document order, tags stripped and a few entities read, spaces
 // collapsed. What the database's entry_body_text() did in Postgres; the query layer fills it on every
 // write of `content` (src/lib/db/sqlite.ts). Objects are walked as jsonb ordered their keys (shorter
-// first, then by bytes), so the text reads the same as before.
+// first, then by bytes), so the text reads the same as before. A Members only block's blocks are left
+// out (MEMBERS_ONLY): body_text is public (search, feeds, excerpts), what they hold is not.
 
 const KEYS = ['eyebrow', 'title', 'content', 'text', 'question', 'answer', 'citation', 'caption', 'html'];
 
@@ -16,11 +17,26 @@ const byJsonbOrder = (a: string, b: string) => {
   return 0;
 };
 
-/** Every object that has `attrs`, depth first, each before what it holds. */
+/** Blocks whose content is only for some viewers: their whole subtree stays out of body_text. */
+export const MEMBERS_ONLY = new Set(['members']);
+
+const isMembersOnly = (o: Record<string, unknown>) => typeof o.type === 'string' && MEMBERS_ONLY.has(o.type) && 'props' in o;
+
+/** Whether a document holds a block MEMBERS_ONLY leaves out (whose body_text changed with that rule). */
+export function hasMembersOnly(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(hasMembersOnly);
+  if (!value || typeof value !== 'object') return false;
+  const o = value as Record<string, unknown>;
+  if (isMembersOnly(o)) return true;
+  return Object.values(o).some(hasMembersOnly);
+}
+
+/** Every object that has `attrs`, depth first, each before what it holds; members-only blocks skipped. */
 function nodesWithAttrs(value: unknown, out: Record<string, unknown>[] = []): Record<string, unknown>[] {
   if (Array.isArray(value)) for (const v of value) nodesWithAttrs(v, out);
   else if (value && typeof value === 'object') {
     const o = value as Record<string, unknown>;
+    if (isMembersOnly(o)) return out;
     if ('attrs' in o) out.push(o);
     for (const k of Object.keys(o).sort(byJsonbOrder)) nodesWithAttrs(o[k], out);
   }

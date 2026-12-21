@@ -11,6 +11,7 @@ import { attrs, escAttr, styleDecls } from './style';
 import { CONSENT_TEXT, PREFERENCES_PATH, SUBSCRIBE_PATH, mailingSettings, type ContactField, type MailList } from '../../lib/mailing/config';
 import type { PrefsData } from '../../lib/mailing/page-data';
 import { formStyleClass, formStyleDecls } from '../forms/style';
+import { mailError } from '../../lib/mailing/messages';
 
 export const LISTS_KEY = 'mail-lists';
 export const PREFS_KEY = 'mail-prefs';
@@ -43,7 +44,8 @@ const subscribe: Renderer = (b, env) => {
   const q = ctx.queried.url.searchParams;
   const mine = q.get('subscribe_block') === b.id || (!q.get('subscribe_block') && ctx.queried.url.pathname === SUBSCRIBE_PATH);
   const sent = mine && q.get('subscribe') === 'sent';
-  const error = mine && q.get('subscribe_error') ? q.get('subscribe_error')!.slice(0, 300) : '';
+  // A code from /api/mail/subscribe, shown as its fixed words (src/lib/mailing/messages.ts).
+  const error = mine ? mailError(q.get('subscribe_error')) : '';
   const heading = a.heading ? `<h2 class="c-subscribe__heading">${esc(a.heading)}</h2>` : '';
   const intro = a.text ? p('c-subscribe__text', esc(a.text)) : '';
   if (sent) return `<section ${attrs(['c-subscribe', formStyleClass(a.formStyle), a.className], [...styleDecls(a.style), ...formStyleDecls(a.formStyle)], { id })}>${heading}<p class="c-subscribe__message" role="status" tabindex="-1" data-focus>${SUBSCRIBE_MESSAGES.sent}</p></section>`;
@@ -122,7 +124,7 @@ const mailPreferences: Renderer = (b, env) => {
   const q = ctx.queried.url.searchParams;
   const back = ctx.queried.url.pathname;
   const note = PREFS_MESSAGES[q.get('m') ?? ''] ? `<p class="c-prefs__message" role="status" tabindex="-1" data-focus>${PREFS_MESSAGES[q.get('m')!]}</p>` : '';
-  const error = q.get('error') ? `<p class="c-prefs__message is-error" role="alert" tabindex="-1" data-focus>${esc(q.get('error')!.slice(0, 300))}</p>` : '';
+  const error = mailError(q.get('error')) ? `<p class="c-prefs__message is-error" role="alert" tabindex="-1" data-focus>${mailError(q.get('error'))}</p>` : '';
   const head = (title: string) => `<h2 class="c-prefs__heading">${title}</h2>${note}${error}`;
   const c = d.contact;
   if (d.mode === 'none' || !c) {

@@ -230,6 +230,21 @@ describe('labels and tracking', () => {
     expect(mayLookUp('198.51.100.1', at)).toBe(true);
     expect(mayLookUp('203.0.113.9', at + 11 * 60_000)).toBe(true);
   });
+  it('counts checkout’s new lookups against the visitor, but not rates the cart already looked up', async () => {
+    const p = await product(1);
+    const ip = '192.0.2.77';
+    const at = Date.now();
+    for (let i = 0; i < LOOKUPS_PER_VISITOR; i++) mayLookUp(ip, at);
+    const body = (address: typeof ADDRESS, email: string) => ({ lines: [{ product: p, variant: 'default', quantity: 1 }], name: 'Ada', email, option: 'carrier:usps:usps_priority', address });
+    // An address nobody looked up: no lookup past the visitor's share, so no carrier rate to charge.
+    expect(await startShopCheckout(body({ ...ADDRESS, zip: '10001', city: 'New York' }, 'look1@example.org'), 'http://localhost', null, ip)).toMatchObject({ error: 'shipping' });
+    // The cart's rates for this address are cached: checkout uses them and counts nothing.
+    const quote = await quoteCart(db, [{ product: p, variant: 'default', quantity: 1 }], { published: true }, { shop: { enabled: true } });
+    const settings = checkoutSettings({ zones: [{ id: 'us', name: 'US', places: ['US'], rates: [{ id: 'std', name: 'Standard', price: 500 }] }], carrier: CARRIER });
+    const cached = { ...ADDRESS, zip: '12208' };
+    await cartTotals(quote, settings, { destination: { country: 'US', state: 'NY', zip: cached.zip, city: cached.city, line1: cached.line1 }, sources: shippingSources(settings, 'lb', 'USD', '198.51.100.99') });
+    expect(await startShopCheckout(body(cached, 'look2@example.org'), 'http://localhost', null, ip)).toMatchObject({ redirect: expect.any(String) });
+  });
   it('checks the parcels unchecked longest, however many are open', async () => {
     const now = new Date().toISOString();
     const base = { status: 'paid', provider: 'stripe', name: 'A', email: 'a@example.org', lines: [], quantity: 1, subtotal: 100, total: 100, currency: 'USD', fulfilment: 'ship', fulfilled: 'shipped', carrier: 'usps', tracking_status: { status: 'TRANSIT', details: '', at: null, checked_at: now } };

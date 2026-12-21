@@ -1,4 +1,5 @@
 ---
+import { readFlash } from '../../lib/admin/flash';
 import Admin from '../../layouts/Admin.astro';
 import { SITE_TZ } from '../../lib/site';
 import { COMPOSABLE_TYPES, CONTENT_TYPES, PAGELESS_TYPES, RECORD_TYPES, featuredOn, site, taxonomiesOf } from '../../lib/site';
@@ -18,7 +19,8 @@ const tagsView = type === 'terms' || type === 'tags';
 const taxonomyTab = type === 'tags' ? 'tag' : (params.get('taxonomy') ?? site.taxonomies[0]?.name ?? 'category');
 const q = (params.get('q') ?? '').trim();
 const status = ['publish', 'draft', 'trash'].includes(params.get('status') ?? '') ? params.get('status')! : 'all';
-const notice = params.get('notice');
+// Signed by the endpoint that sent it (src/lib/admin/flash.ts): a link can't put words here.
+const notice = readFlash(Astro.url, 'notice');
 const tagSlug = params.get('tag') ?? '';
 // Featured (Settings > Types, or a field of the site's own): a star on each row, a filter and bulk marking.
 const featured = featuredOn(type);
@@ -93,7 +95,7 @@ const current = tagsView ? { type: 'terms', label: 'Taxonomies', singular: 'Term
 const date = (s: string) => new Date(s).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: SITE_TZ });
 const record = RECORD_TYPES.has(type);
 const pageless = PAGELESS_TYPES.has(type);
-const tagError = params.get('error');
+const tagError = readFlash(Astro.url, 'error');
 const place = (f: Record<string, any> | null) => [f?.address, f?.city, f?.state].filter(Boolean).join(', ');
 // Events and Shop on or off (src/lib/features.ts): their types and taxonomies are hidden while off.
 const { data: siteRow } = await db.from('settings').select('value').eq('key', 'site').maybeSingle();
@@ -132,13 +134,13 @@ const decode = (s: string) => s.replace(/&#8217;/g, '’').replace(/&#038;|&amp;
   ))}
 
   {tagsView ? (
-    <Terms taxonomy={taxonomyTab} features={features} error={tagError} notice={params.get('notice')} />
+    <Terms taxonomy={taxonomyTab} features={features} error={tagError} notice={notice} />
   ) : (
   <>
 
   <nav class="mt-6 flex gap-1 border-b border-admin-ink/10 text-sm" aria-label="Status">
     {STATUS_TABS.map(([s, label]) => (
-      <a href={listUrl({ status: s === 'all' ? null : s, notice: null })} aria-current={s === status ? 'page' : undefined} class:list={['-mb-px border-b-2 px-3 py-2', s === status ? 'border-admin-accent text-admin-ink' : 'border-transparent text-admin-muted hover:text-admin-ink']}>
+      <a href={listUrl({ status: s === 'all' ? null : s, notice: null, sig: null })} aria-current={s === status ? 'page' : undefined} class:list={['-mb-px border-b-2 px-3 py-2', s === status ? 'border-admin-accent text-admin-ink' : 'border-transparent text-admin-muted hover:text-admin-ink']}>
         {label} <span class="text-xs text-admin-muted">({s === 'all' ? (statusCounts.get('publish') ?? 0) + (statusCounts.get('draft') ?? 0) : (statusCounts.get(s) ?? 0)})</span>
       </a>
     ))}
@@ -161,7 +163,7 @@ const decode = (s: string) => s.replace(/&#8217;/g, '’').replace(/&#038;|&amp;
   </form>
 
   <form id="bulk" method="post" action="/api/admin/entries/bulk" class="mt-4 flex items-center gap-2 text-sm" data-bulk>
-    <input type="hidden" name="back" value={listUrl({ notice: null })} />
+    <input type="hidden" name="back" value={listUrl({ notice: null, sig: null })} />
     <label class="sr-only" for="bulk-action">Bulk action</label>
     <select id="bulk-action" name="action" class="rounded border border-admin-ink/15 bg-white px-2 py-1.5">
       <option value="">Bulk actions</option>

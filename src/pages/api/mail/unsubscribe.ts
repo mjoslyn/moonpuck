@@ -21,7 +21,7 @@ export const POST: APIRoute = async ({ request, url, redirect }) => {
   const done = id ? await unsubscribe(serviceClient(), id, { list, campaign }) : false;
   if (oneClick) return new Response(done ? 'Unsubscribed.' : 'Not found.', { status: done ? 200 : 404, headers: { 'Cache-Control': 'no-store' } });
   const back = safeNext(form.get('back')) || UNSUBSCRIBE_PATH;
-  if (!id) return redirect(`${back}?error=${encodeURIComponent('That link isn’t valid. Use the link in one of our emails.')}`, 303);
+  if (!id) return redirect(`${back}?error=bad-link`, 303);
   return redirect(`${list ? PREFERENCES_PATH : back}?t=${encodeURIComponent(token)}&m=${list ? 'unsubscribed-list' : 'unsubscribed'}`, 303);
 };
 

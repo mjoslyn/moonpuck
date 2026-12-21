@@ -4,6 +4,7 @@
 // shape and turns an answer into the form's settings; nothing is saved until the editor saves the form
 // (a confirmation page is made as a draft).
 import { inline } from '../compose/build';
+import { cleanInlineHtml } from '../compose/safe-html';
 import type { PagePlan } from '../compose/spec';
 import type { EmailDoc, EmailItem, EmailRoot } from './email';
 import { newField } from './defaults';
@@ -177,6 +178,9 @@ export function composeTask(parts: ComposePart[], form: FormDef): string {
 }
 
 const clean = (s: unknown, max = 300) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+/** Claude's text for a place the form shows as HTML (a description, consent wording): inline formatting and
+ *  safe links only, since what Claude writes can carry instructions from what it read. */
+const cleanHtml = (s: unknown, max: number) => cleanInlineHtml(clean(s, max));
 const tagLabel = (s: string) => s.replace(/[{}:]/g, '').trim() || 'Field';
 
 /** Simple Markdown (paragraphs, "- " lists, **bold**, *italic*, [links](url)) as HTML. */
@@ -244,13 +248,13 @@ export function applyComposed(form: FormDef, notifications: Notification[], answ
         else f[k] = v;
       };
       set('width', WIDTHS.includes(c.width as Width) && c.width !== 'full' ? (c.width as Width) : undefined);
-      set('description', clean(c.description, 500) || undefined);
+      set('description', cleanHtml(c.description, 500) || undefined);
       set('placeholder', clean(c.placeholder, 200) || undefined);
       if (['select', 'radio', 'checkbox'].includes(type)) {
         const labels = [...new Set((c.choices ?? []).map((x) => clean(x, 200)).filter(Boolean))];
         if (labels.length) f.choices = labels.map((label) => ({ ...base.choices?.find((x) => x.label === label), label, value: base.choiceValues ? (base.choices?.find((x) => x.label === label)?.value ?? label) : label }));
       } else delete f.choices;
-      if (type === 'consent') set('consentText', clean(c.consent_text, 500) || f.consentText);
+      if (type === 'consent') set('consentText', cleanHtml(c.consent_text, 500) || f.consentText);
       if (type === 'html') set('html', markdownHtml(String(c.text ?? '')) || f.html);
       if (type === 'number') {
         set('min', typeof c.min === 'number' ? c.min : undefined);

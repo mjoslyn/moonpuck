@@ -9,7 +9,7 @@ import { env } from './env';
 import { SITE_TZ } from './site';
 import { scannerAgent } from './mailing/clicks';
 import { clientIp } from './mailing/request';
-import { VISITOR_COOKIE } from './popups';
+import { VISITOR_COOKIE, statsSettingsFrom } from './popups';
 
 /** How long daily counts are kept. */
 export const STATS_KEEP_DAYS = 400;
@@ -110,6 +110,19 @@ export interface Hit {
   v?: string;
 }
 
+/** Whether Settings > Stats has the visitor cookie on, read at most once a minute per instance. */
+let cookiesOn: { at: number; on: Promise<boolean> } | null = null;
+export const forgetStatsCookieSetting = () => void (cookiesOn = null);
+function statsCookiesOn(db: Db): Promise<boolean> {
+  if (cookiesOn && Date.now() - cookiesOn.at < 60_000) return cookiesOn.on;
+  const on = (async () => {
+    const { data } = await db.from('settings').select('value').eq('key', 'site').maybeSingle();
+    return !!statsSettingsFrom((data?.value as { stats?: unknown } | null)?.stats)?.cookies;
+  })().catch(() => false);
+  cookiesOn = { at: Date.now(), on };
+  return on;
+}
+
 /** Counts one hit the browser reported; false when it isn't counted (not a page, a machine, bad data). */
 export async function recordHit(db: Db, body: unknown, request: Request, at: Date = new Date()): Promise<boolean> {
   const hit = (body ?? {}) as Partial<Hit>;
@@ -125,7 +138,8 @@ export async function recordHit(db: Db, body: unknown, request: Request, at: Dat
   }
   if (hit.t !== 'view') return false;
   // The visitor cookie (${VISITOR_COOKIE}) when the browser sent one, else the day's hash.
-  const cookie = visitorCookieOk(hit.v);
+  // Taken only while Settings > Stats has the cookie on: else anyone could keep visitor rows for 400 days.
+  const cookie = visitorCookieOk(hit.v) && (await statsCookiesOn(db));
   const visitor = cookie ? await cookieHash(hit.v as string) : await visitorHash(day, clientIp(request), request.headers.get('user-agent') ?? '');
   await db.rpc('stat_hit', { kind: 'view', day, path, visitor, cookie, referrer: referrerHost(hit.r, origin), campaign: campaignKey(hit.u) });
   return true;

@@ -29,6 +29,11 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Orders one event takes in a minute (all buyers together), against floods. */
 const MAX_PER_MINUTE = 30;
 /**
+ * Checkouts one address may start in a minute (ticket orders, shop orders, gifts: each counted apart),
+ * checked before the site-wide count, so a few visitors can't take the whole minute's share.
+ */
+export const ADDRESS_PER_MINUTE = 5;
+/**
  * One buyer's share of an event (ticket_order_create): orders not paid for in an hour, by address and
  * by email (holds, free orders, expired and cancelled ones), and tickets held unpaid at once by one
  * address, as multiples of the most per order. Holds need no payment, so without these one script could
@@ -280,7 +285,13 @@ export async function startCheckout(data: FormData, origin: string, viewer: View
   const settings = await siteTicketSettings(db);
   const providerName = amount > 0 ? pickProvider(settings.provider) : undefined;
   if (amount > 0 && !providerName) return back('payments-off');
-  const { count } = await db.from('ticket_orders').select('id', { count: 'exact', head: true }).eq('entry_id', ev.series.id).gte('created_at', new Date(Date.now() - 60_000).toISOString());
+  const minute = new Date(Date.now() - 60_000).toISOString();
+  const from = buyerAddress(ip);
+  if (from) {
+    const { count: mine } = await db.from('ticket_orders').select('id', { count: 'exact', head: true }).eq('ip', from).gte('created_at', minute);
+    if ((mine ?? 0) >= ADDRESS_PER_MINUTE) return back('busy');
+  }
+  const { count } = await db.from('ticket_orders').select('id', { count: 'exact', head: true }).eq('entry_id', ev.series.id).gte('created_at', minute);
   if ((count ?? 0) >= MAX_PER_MINUTE) return back('busy');
   await expireStale(db).catch((e) => console.warn(`tickets: expiring holds: ${e.message}`));
 
@@ -297,7 +308,7 @@ export async function startCheckout(data: FormData, origin: string, viewer: View
   };
   const { data: made, error } = await db.rpc('ticket_order_create', {
     p_order: {
-      token, code, entry_id: ev.series.id, occurrence: ev.occurrence, event_title: ev.title, page, member_id: isActive(member) ? member.user_id : null, ip: buyerAddress(ip),
+      token, code, entry_id: ev.series.id, occurrence: ev.occurrence, event_title: ev.title, page, member_id: isActive(member) ? member.user_id : null, ip: from,
       status: free ? 'paid' : 'pending', provider: free ? 'free' : providerName, name, email, phone, address, answers, items, amount, currency,
       // A paid order holds its tickets a little longer than the checkout takes payment.
       expires_at: free ? null : new Date(Date.now() + hold + 2 * 60_000).toISOString(),

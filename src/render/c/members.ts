@@ -9,6 +9,7 @@ import type { Entry } from '../../lib/types';
 import { esc } from '../html';
 import { attrs, escAttr, styleDecls } from './style';
 import { cleanConfirm, safeNext } from '../../lib/members/account';
+import { authMessage } from '../../lib/auth/messages';
 import { ACCOUNT_PATH, MEMBERS_MESSAGE, SIGNUP_PATH, accessOf, isActive, levelNames, mayView, memberSettings } from '../../lib/members/config';
 import { CONSENT_TEXT, mailingSettings, type MailList } from '../../lib/mailing/config';
 import { LISTS_KEY, accountEmail } from './mailing';
@@ -78,7 +79,7 @@ const memberAccount: Renderer = (_b, env) => {
   const q = ctx.queried.url.searchParams;
   const v = ctx.viewer;
   const note = MESSAGES[q.get('m') ?? ''] ? `<p class="c-account__message" role="status" tabindex="-1" data-focus>${MESSAGES[q.get('m')!]}</p>` : '';
-  const error = q.get('error') ? `<p class="c-account__message is-error" role="alert" tabindex="-1" data-focus>${esc(q.get('error')!.slice(0, 300))}</p>` : '';
+  const error = authMessage(q.get('error')) ? `<p class="c-account__message is-error" role="alert" tabindex="-1" data-focus>${authMessage(q.get('error'))}</p>` : '';
   const next = safeNext(q.get('next'));
   const head = (title: string) => `<h2 class="c-account__heading">${title}</h2>${note}${error}`;
   let body: string;
@@ -131,7 +132,7 @@ const memberSignup: Renderer = (_b, env) => {
   if (!s.enabled) return ctx.editor ? '<p class="c-members-prompt">Turn Members on under Settings > Members.</p>' : '';
   const q = ctx.queried.url.searchParams;
   const next = safeNext(q.get('next'));
-  const error = q.get('error') ? `<p class="c-account__message is-error" role="alert" tabindex="-1" data-focus>${esc(q.get('error')!.slice(0, 300))}</p>` : '';
+  const error = authMessage(q.get('error')) ? `<p class="c-account__message is-error" role="alert" tabindex="-1" data-focus>${authMessage(q.get('error'))}</p>` : '';
   const head = `<h2 class="c-account__heading">Create an account</h2>${error}`;
   let body: string;
   if (s.signup === 'off') {

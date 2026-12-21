@@ -13,6 +13,7 @@ import { env, isDemo } from './lib/env';
 import { adminOnlyIn, sitePlugins } from './lib/site/plugins';
 import { guestLink, guestMay } from './lib/share/links';
 import { docsFile, isDocsPath } from './lib/site-docs';
+import { frameGuard } from './lib/frame-guard';
 // Server-only work the page renderer calls (src/render/hooks.ts).
 import './lib/mailing/page-data';
 import './lib/shop/page-data';
@@ -109,7 +110,14 @@ function offSite(url: URL): boolean {
   }
 }
 
+// Pages are framed only by the site's own (the editor's canvas, previews, the form and email builders): no
+// other site can show one in a frame to trick a click on it (clickjacking). Static files: public/_headers.
 export const onRequest = defineMiddleware(async (context, next) => {
+  // Every path through `answer` ends in a Response.
+  return frameGuard((await answer(context, next)) as Response);
+});
+
+const answer = defineMiddleware(async (context, next) => {
   const { pathname } = context.url;
   if (crossSite(context.request, context.url) && !CROSS_SITE_POSTS.includes(pathname)) {
     return new Response(`Cross-site ${context.request.method} form submissions are forbidden`, { status: 403 });

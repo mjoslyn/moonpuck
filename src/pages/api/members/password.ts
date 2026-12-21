@@ -3,14 +3,15 @@
 import type { APIRoute } from 'astro';
 import { changePassword, redirectWith, setPasswordWithToken } from '../../../lib/auth';
 import { accountUrl } from '../../../lib/members/account';
+import type { AuthCode } from '../../../lib/auth/messages';
 
 export const POST: APIRoute = async ({ request, redirect }) => {
   const form = await request.formData();
   const token = String(form.get('token') ?? '');
   const password = String(form.get('password') ?? '');
-  const back = (error: string) => redirect(accountUrl({ error, view: 'password', ...(token ? { token } : {}) }), 303);
-  if (password.length < 10) return back('Use at least 10 characters.');
-  if (password !== String(form.get('confirm') ?? '')) return back('The two passwords don’t match.');
+  const back = (error: AuthCode) => redirect(accountUrl({ error, view: 'password', ...(token ? { token } : {}) }), 303);
+  if (password.length < 10) return back('short');
+  if (password !== String(form.get('confirm') ?? '')) return back('mismatch');
   if (token) {
     const res = await setPasswordWithToken(token, password, request);
     return res.ok ? redirectWith(accountUrl({ m: 'password-saved' }), res.cookies) : back(res.error);

@@ -16,7 +16,7 @@ import type { EmailDoc } from '../forms/email';
 import { carrierName } from './tracking';
 import { site } from '../site';
 import { env } from '../env';
-import { buyerAddress, newCode, newToken, siteOrigin } from '../tickets/orders';
+import { ADDRESS_PER_MINUTE, buyerAddress, newCode, newToken, siteOrigin } from '../tickets/orders';
 import { CART_PATH, shopOn, shopSettings } from './config';
 import { quoteCart, type QuoteLine } from './cart';
 import { CARRIERS, checkoutSettings, DEFAULT_NEWS_LABEL, taxInForce } from './checkout-settings';
@@ -37,10 +37,15 @@ import { SITE_TZ } from '../site';
 import { campaignKey } from '../stats';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-/** Orders the shop takes in a minute (all buyers together), against floods. */
+/** Orders the shop takes in a minute (all buyers together), against floods; one address takes `ADDRESS_PER_MINUTE` of them. */
 const MAX_PER_MINUTE = 30;
 /** Orders not paid for in an hour by one buyer (by address and by email): holds need no payment. */
 const BUYER_ORDERS_PER_HOUR = 5;
+/**
+ * Units of counted (stock-tracked) lines one buyer (by address, and by email) may hold unpaid at once,
+ * this order's included: without it a few orders could hold a whole shop's stock.
+ */
+export const BUYER_HELD_UNITS = 200;
 /** Stripe's tax code for shipping. */
 const SHIPPING_TAX_CODE = 'txcd_92010001';
 /** Stripe's tax code for what isn't taxed. */
@@ -152,7 +157,7 @@ const MESSAGES: Record<CheckoutError, string> = {
   discount: 'That discount code can’t be used. Take it out or try another.',
   'below-minimum': `An order has to come to at least ${formatMoney(MIN_CHARGE)} to be paid online.`,
   'payments-off': "The shop can't take payments right now.",
-  limit: 'Too many orders were started from here. Try again in an hour.',
+  limit: 'Too many orders were started from here, or too much is set aside unpaid. Finish one, or try again in an hour.',
   busy: 'The shop is busy. Try again in a minute.',
   'payment-error': "The payment page couldn't be opened. Try again.",
 };
@@ -204,6 +209,15 @@ export async function startShopCheckout(body: any, origin: string, viewer: Viewe
   const email = text(body?.email, 254);
   const phone = text(body?.phone, 40);
   if (!name || !EMAIL.test(email)) return fail('invalid');
+  // Floods first, before anything is priced or looked up: one address's share of a minute, then all.
+  const from = buyerAddress(ip);
+  const minute = new Date(Date.now() - 60_000).toISOString();
+  if (from) {
+    const { count: mine } = await db.from('shop_orders').select('id', { count: 'exact', head: true }).eq('ip', from).gte('created_at', minute);
+    if ((mine ?? 0) >= ADDRESS_PER_MINUTE) return fail('busy');
+  }
+  const { count } = await db.from('shop_orders').select('id', { count: 'exact', head: true }).gte('created_at', minute);
+  if ((count ?? 0) >= MAX_PER_MINUTE) return fail('busy');
 
   const quote = await quoteCart(db, body?.lines, { published: true, viewer, off: offTypes(featuresOf(siteValue)) }, siteValue);
   if (!quote.lines.length) return fail('empty');
@@ -219,9 +233,10 @@ export async function startShopCheckout(body: any, origin: string, viewer: Viewe
   // half-written address says so rather than seeming to have no rates.
   const country = /^[A-Za-z]{2}$/.test(String(body?.address?.country ?? '')) ? String(body.address.country).toUpperCase() : '';
   const destination = address ?? (country ? { country, state: String(body?.address?.state ?? '').toUpperCase() || undefined } : null);
-  // The code typed (checked now with the buyer's email), else the automatic discounts they may take.
-  const found = await discountCandidates(db, { code: typeof body?.code === 'string' ? body.code : null, email, member: viewer?.member });
-  const { shipping, chosen, totals, discount, discountProblem } = await cartTotals(quote, { ...settings, tax }, { destination, option: typeof body?.option === 'string' ? body.option : null, discounts: found.discounts, code: found.code, codeProblem: found.problem, sources: shippingSources(settings, shopSettings(siteValue).weightUnit, shopSettings(siteValue).currency) });
+  // The code typed (checked now with the buyer's email, its tries counted), else the automatic discounts they may take.
+  const found = await discountCandidates(db, { code: typeof body?.code === 'string' ? body.code : null, email, member: viewer?.member, client: from });
+  // New carrier lookups count against the buyer's share, as the cart's do; rates the cart looked up are cached.
+  const { shipping, chosen, totals, discount, discountProblem } = await cartTotals(quote, { ...settings, tax }, { destination, option: typeof body?.option === 'string' ? body.option : null, discounts: found.discounts, code: found.code, codeProblem: found.problem, sources: shippingSources(settings, shopSettings(siteValue).weightUnit, shopSettings(siteValue).currency, from || undefined) });
   if (found.code && discountProblem) return { error: 'discount', message: discountProblem };
   if (shipping.problem) return fail('shipping');
   if (shipping.needs !== 'none' && !chosen) return fail('shipping');
@@ -230,8 +245,6 @@ export async function startShopCheckout(body: any, origin: string, viewer: Viewe
   const total = totals.total;
   if (total > 0 && total < MIN_CHARGE) return fail('below-minimum');
   if (total > 0 && !providerName) return fail('payments-off');
-  const { count } = await db.from('shop_orders').select('id', { count: 'exact', head: true }).gte('created_at', new Date(Date.now() - 60_000).toISOString());
-  if ((count ?? 0) >= MAX_PER_MINUTE) return fail('busy');
   await expireShopHolds(db).catch((e) => console.warn(`shop: expiring holds: ${e.message}`));
 
   const free = total === 0;
@@ -252,7 +265,7 @@ export async function startShopCheckout(body: any, origin: string, viewer: Viewe
       // An address only when the order is posted.
       address: chosen?.kind === 'ship' ? address : null, fulfilment: chosen ? chosen.kind : 'none', shipping: chosen, lines,
       subtotal: totals.subtotal, discount: totals.discount, shipping_total: totals.shipping, tax: totals.tax ?? 0, total,
-      currency, member_id: isActive(member) ? member.user_id : null, ip: buyerAddress(ip),
+      currency, member_id: isActive(member) ? member.user_id : null, ip: from,
       discount_id: discount?.id ?? null, discount_code: discount?.code ?? '',
       // The campaign the buyer's visit came from (its utm_ values, kept by stats.js), as the site's stats keep it.
       campaign: campaignKey(body?.campaign),
@@ -261,13 +274,13 @@ export async function startShopCheckout(body: any, origin: string, viewer: Viewe
       paid_at: free ? new Date().toISOString() : null,
     },
     p_limits: {
-      client: { orders: BUYER_ORDERS_PER_HOUR },
+      client: { orders: BUYER_ORDERS_PER_HOUR, held: BUYER_HELD_UNITS },
       // The discount's uses, counted again in the statement that makes the order.
       ...(discount ? { discount: { id: discount.id, max: found.discounts.find((d) => d.id === discount.id)?.max_uses ?? null, once: !!found.discounts.find((d) => d.id === discount.id)?.once_per_email } } : {}),
     },
   });
   if (error) throw error;
-  if (made?.client) return fail('limit');
+  if (made?.client || made?.held) return fail('limit');
   if (made?.discount) return { error: 'discount', message: 'That discount was used up just now. Take it out or try another.' };
   if (!made?.ok) return fail('sold-out', made?.line ? { line: made.line } : {});
   // Email me news, ticked: a sign-up to the lists chosen in Settings > Shop, confirmed by email as any.

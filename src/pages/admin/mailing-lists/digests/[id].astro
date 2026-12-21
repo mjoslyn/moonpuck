@@ -1,4 +1,5 @@
 ---
+import { flashParams } from '../../../../lib/admin/flash';
 // A weekly digest and its issues (src/admin/DigestEditor.tsx).
 import Admin from '../../../../layouts/Admin.astro';
 import DigestEditor from '../../../../admin/DigestEditor';
@@ -9,7 +10,7 @@ import { memberSettings } from '../../../../lib/members/config';
 const db = Astro.locals.db;
 const id = Number(Astro.params.id);
 const { data: digest } = await db.from('digests').select('*').eq('id', id).maybeSingle<Digest>();
-if (!digest) return Astro.redirect('/admin/mailing-lists/?tab=digests&error=No%20such%20digest.');
+if (!digest) return Astro.redirect(`/admin/mailing-lists/?tab=digests&${flashParams('error', 'No such digest.')}`);
 const [{ data: lists }, { data: siteRow }, { data: issues }] = await Promise.all([
   db.from('mail_lists').select('*').order('sort').order('id'),
   db.from('settings').select('value').eq('key', 'site').maybeSingle(),

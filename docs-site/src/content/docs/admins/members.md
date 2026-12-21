@@ -30,6 +30,14 @@ Open **Settings** (the gear), then **Members** under **Features**. Change what y
 People who sign up confirm their email address first, from a link the site emails them. The link
 asks them to sign in with the password they signed up with, and signing in confirms the address.
 
+Some limits keep the sign-up page from being misused:
+
+- One address gets at most 3 confirmation emails an hour.
+- One visitor can create at most 5 accounts an hour, and the whole site takes at most 50 sign-ups an hour.
+  Past that the page says "We're getting a lot of sign-ups right now. Please try again later."
+- Someone who signs up with an address that already has an account sees the same "Check your email"
+  message as anyone. The address's owner gets an email saying someone tried, with a link to sign in.
+
 ## The Members screen
 
 Click **People** in the top bar, then **Members**. The tabs:

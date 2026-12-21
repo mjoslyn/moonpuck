@@ -2,6 +2,8 @@
 // markup is cleaned before it reaches a page: inline HTML keeps a few formatting tags and links with a
 // safe address, and addresses must be web, mail, phone or site links.
 
+import { readUrl } from '../text/script-url';
+
 const INLINE_TAGS = new Set(['a', 'strong', 'b', 'em', 'i', 'u', 's', 'br', 'code', 'mark', 'sub', 'sup', 'small', 'span']);
 const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", colon: ':', tab: '\t', newline: '\n' };
 
@@ -16,7 +18,7 @@ const decode = (s: string) =>
 /** An address that is safe in href/src: http(s), mailto, tel, or relative (no other scheme). */
 export function isSafeUrl(url: string): boolean {
   // Browsers ignore whitespace and control characters in a scheme and decode entities in attributes.
-  const u = decode(decode(url)).replace(/[\x00-\x20\x7f-\x9f]/g, '').toLowerCase();
+  const u = readUrl(url);
   const scheme = u.match(/^([a-z][a-z0-9+.-]*):/);
   return !scheme || ['http', 'https', 'mailto', 'tel'].includes(scheme[1]);
 }

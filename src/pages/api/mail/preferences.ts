@@ -9,6 +9,7 @@ import { verify } from '../../../lib/mailing/tokens';
 import { viewerOf } from '../../../lib/members/viewer';
 import { safeNext } from '../../../lib/members/account';
 import { clientIp } from '../../../lib/mailing/request';
+import { mailErrorCode } from '../../../lib/mailing/messages';
 
 export const POST: APIRoute = async ({ request, cookies, redirect, url }) => {
   const form = await request.formData();
@@ -22,13 +23,13 @@ export const POST: APIRoute = async ({ request, cookies, redirect, url }) => {
   };
   const db = serviceClient();
   const { settings } = await loadMailing(db);
-  if (!settings.enabled) return to({ error: 'Email preferences aren’t available.' });
+  if (!settings.enabled) return to({ error: 'unavailable' });
   const chosen = form.getAll('lists').map(Number).filter((n) => Number.isInteger(n) && n > 0);
   let id = token ? verify('manage', token) : null;
-  if (token && !id) return to({ error: 'That link isn’t valid. Use the link in one of our emails.' });
+  if (token && !id) return to({ error: 'bad-link' });
   if (!id) {
     const viewer = await viewerOf(request, cookies);
-    if (!viewer?.email) return to({ error: 'Use the link in one of our emails to manage your subscription.' });
+    if (!viewer?.email) return to({ error: 'use-link' });
     // An account whose address isn't confirmed (AUTH_CONFIRM_EMAIL off) could be anyone's: it can only sign
     // up, confirmed by email, and never changes that address's subscription without the signed link.
     const contact = viewer.emailVerified ? await contactByEmail(db, viewer.email) : null;
@@ -38,10 +39,10 @@ export const POST: APIRoute = async ({ request, cookies, redirect, url }) => {
       const lists = chosen.filter((n) => allowed.includes(n));
       if (!lists.length) return contact ? (await setLists(db, contact.id, []), to({ m: 'saved' })) : to({ m: 'saved' });
       const r = await signUp(db, { email: viewer.email, name: viewer.name, lists, source: 'account', consentText: settings.consentText, ip: clientIp(request), origin: url.origin });
-      return r.ok ? to({ m: 'sent' }) : to({ error: r.error });
+      return r.ok ? to({ m: 'sent' }) : to({ error: mailErrorCode(r.error) });
     }
     id = contact.id;
   }
   const r = await setLists(db, id, chosen);
-  return r.ok ? to({ m: 'saved' }) : to({ error: r.error ?? 'Not saved.' });
+  return r.ok ? to({ m: 'saved' }) : to({ error: r.error ? mailErrorCode(r.error) : 'not-saved' });
 };

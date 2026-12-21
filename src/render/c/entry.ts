@@ -12,7 +12,7 @@ import { permalink, termLink, byTermOrder } from '../../lib/permalink';
 import { formatDate, DATE_FORMAT } from '../../lib/date-format';
 import { trimWords } from '../html';
 import { renderItems } from '../engine';
-import { attrs, alignClass, escAttr, itemDecls, styleDecls, type Decl } from './style';
+import { attrs, alignClass, escAttr, escUrl, itemDecls, styleDecls, type Decl } from './style';
 import { layout } from './layout';
 import { parseRatio } from '../../lib/media/focal';
 import { MAIN_AREA, areaName } from '../../lib/content/areas';
@@ -139,7 +139,7 @@ export const entryImage: Renderer = (b, env) => {
     const box = [ratio && !fixedHeight && `aspect-ratio:${ratio}`, fixedHeight && `height:${fixedHeight}`, (ratio || fixedHeight) && 'width:100%'].filter(Boolean).join(';');
     const shaped = box || a.scale ? ` style="width:100%;height:100%;object-fit:${escAttr(a.scale ?? 'contain')}"` : '';
     const img = `<img src="${escAttr(fieldSrc)}" alt="${escAttr(entryTitle(post))}"${shaped}>`;
-    const inner = a.linkField ? `<a href="${escAttr(post.fields?.[a.linkField] || linkOf(post))}" target="_blank" rel="noopener noreferrer">${img}</a>` : img;
+    const inner = a.linkField ? `<a href="${escUrl(post.fields?.[a.linkField] || linkOf(post))}" target="_blank" rel="noopener noreferrer">${img}</a>` : img;
     return `<figure class="c-entry-image${a.scale && !box ? ' is-fill' : ''}${a.className ? ` ${escAttr(a.className)}` : ''}"${box ? ` style="${escAttr(box)}"` : ''}>${inner}</figure>`;
   }
 
@@ -223,7 +223,7 @@ export const entryField: Renderer = (b, env) => {
   const href = a.as === 'email' ? `mailto:${text}` : a.as === 'phone' ? `tel:${text.replace(/[^0-9+]/g, '')}` : a.as === 'link' ? text : '';
   if (!href) return wrap(esc(text));
   const shown = a.linkText || (a.as === 'link' ? text.replace(/^https?:\/\/(www\.)?|\/$/g, '') : text);
-  return wrap(`<a href="${escAttr(href)}"${a.newTab ? ' target="_blank" rel="noopener"' : ''}>${esc(shown)}</a>`);
+  return wrap(`<a href="${escUrl(href)}"${a.newTab ? ' target="_blank" rel="noopener"' : ''}>${esc(shown)}</a>`);
 };
 
 export const ENTRY_RENDERERS = {

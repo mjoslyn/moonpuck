@@ -4,7 +4,8 @@
 // paused, or a digest that is on, uses it: admins can), delete (id; refused while a campaign or digest
 // uses it, so no audience widens on its own), people
 // (rules, lists?: who matches now, subscribed, with a count and the first 100). Editors and admins.
-// Writes here don't change the site's pages.
+// Writes here don't change the site's pages. Saves and deletes write as the server once the checks here
+// pass: the policies leave changing a segment to admins, so an editor can't go around them (/api/admin/db).
 import type { APIRoute } from 'astro';
 import { serviceClient } from '../../../../lib/db/site';
 import { cleanRules } from '../../../../lib/mailing/segments';
@@ -41,7 +42,7 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
           if (users.length) return fail(`${users.join(', ')}${users.length >= 3 ? ' and more' : ''} will go out to this segment: only admins change its rules now.`, 403);
         }
       }
-      const { data, error } = await db.from('mail_segments').update({ name: text(s.name, 100) || 'Untitled segment', description: text(s.description, 500), rules }).eq('id', id).select('updated_at').single();
+      const { data, error } = await serviceClient().from('mail_segments').update({ name: text(s.name, 100) || 'Untitled segment', description: text(s.description, 500), rules }).eq('id', id).select('updated_at').single();
       return error ? fail(error.message) : Response.json({ ok: true, updated_at: data.updated_at });
     }
     case 'delete': {
@@ -52,7 +53,7 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
       ]);
       const users = [...(campaigns ?? []), ...(digests ?? [])].map((x) => `“${x.name}”`);
       if (users.length) return fail(`It’s used by ${users.join(', ')}${users.length >= 3 ? ' and more' : ''}. Choose another segment there first.`);
-      const { error } = await db.from('mail_segments').delete().eq('id', id);
+      const { error } = await serviceClient().from('mail_segments').delete().eq('id', id);
       return error ? fail(error.message) : Response.json({ ok: true });
     }
     case 'people': {

@@ -2,8 +2,8 @@
 // counted from the browser's reports; addresses that aren't pages, machines and made-up flood rows aren't.
 import { describe, expect, it } from 'vitest';
 import { serviceClient, sessionDb, siteDb } from '../src/lib/db/site';
-import { STATS_DAY_ROWS } from '../src/lib/db/functions';
-import { campaignKey, pruneStats, recordHit, referrerHost, statPath, statsCsv, statsRange, statsSummary, statTarget, statsDay } from '../src/lib/stats';
+import { STATS_DAY_ROWS, STATS_DAY_VISITORS } from '../src/lib/db/functions';
+import { forgetStatsCookieSetting, campaignKey, pruneStats, recordHit, referrerHost, statPath, statsCsv, statsRange, statsSummary, statTarget, statsDay } from '../src/lib/stats';
 
 const last = (days: number, when: Date) => statsRange(new URLSearchParams({ days: String(days) }), when);
 import { renderRequest } from '../src/render/page';
@@ -71,8 +71,32 @@ describe('site stats', () => {
     expect(statsCsv({ ...(await statsSummary(db, range)), links: [{ target: '=HYPERLINK("x")', clicks: 1, pages: 1 }] }, 'links')).toContain(`"'=HYPERLINK(""x"")"`);
   });
 
+  it('ignores a visitor cookie while Settings > Stats has it off', async () => {
+    const db = serviceClient();
+    await db.from('settings').upsert({ key: 'site', value: {} });
+    forgetStatsCookieSetting();
+    const day = new Date('2026-07-03T15:00:00Z');
+    await recordHit(db, { t: 'view', p: '/', v: 'ZyXwVuTsRqPoNmLkJiHgFe' }, req(), day);
+    const { data } = await db.from('site_stat_visitors').select('cookie').eq('day', '2026-07-03');
+    expect(data).toEqual([{ cookie: false }]);
+  });
+
+  it('keeps at most STATS_DAY_VISITORS visitors a day', async () => {
+    const db = serviceClient();
+    const day = '2026-06-03';
+    for (let i = 0; i < STATS_DAY_VISITORS; i += 1000) {
+      const { error } = await db.from('site_stat_visitors').insert(Array.from({ length: Math.min(1000, STATS_DAY_VISITORS - i) }, (_, j) => ({ day, hash: `h${i + j}`, cookie: false })));
+      expect(error).toBeNull();
+    }
+    await recordHit(db, { t: 'view', p: '/' }, req(), new Date(`${day}T15:00:00Z`));
+    const { count } = await db.from('site_stat_visitors').select('hash', { count: 'exact', head: true }).eq('day', day);
+    expect(count).toBe(STATS_DAY_VISITORS);
+  });
+
   it('counts a visitor with the Stats cookie once over a range, and their return visits', async () => {
     const db = serviceClient();
+    await db.from('settings').upsert({ key: 'site', value: { stats: { cookies: true } } });
+    forgetStatsCookieSetting();
     const id = 'AbCdEfGhIjKlMnOpQrStUv';
     const d1 = new Date('2026-08-03T15:00:00Z');
     const d2 = new Date('2026-08-05T15:00:00Z');

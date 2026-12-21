@@ -5,11 +5,13 @@ import { needsFirstAdmin } from '../../lib/admin/first-run';
 import { isDemo, resetHours } from '../../lib/demo';
 import { DEMO_INVITE_MESSAGES } from '../../lib/demo/invite';
 import { turnstileKeys } from '../../lib/turnstile';
+import { authMessage } from '../../lib/auth/messages';
 // A site with no admin yet makes its first one (src/lib/admin/first-run.ts).
 if (await needsFirstAdmin()) return Astro.redirect('/admin/setup/');
 const error = Astro.url.searchParams.get('error');
 const next = Astro.url.searchParams.get('next') ?? '/admin/';
-const message = error === 'forbidden' ? 'This account does not have editor access.' : error;
+// Endpoints send a code; only its fixed words show (src/lib/auth/messages.ts), so a link can't put text here.
+const message = authMessage(error);
 const sent = Astro.url.searchParams.has('sent');
 const forgot = Astro.url.searchParams.has('forgot');
 // A demo (src/lib/demo) offers visitors an editor's invitation; its answer is a code with fixed words.

@@ -7,8 +7,12 @@
 import type { Filter } from './query';
 import { admins, adminsOrEditorsWhen, all, editors, nobody, readOnly, type Ctx, type Rule, type TablePolicy } from './access';
 import { SITE_POLICIES } from '../../site/db';
+import { isDemo } from '../env';
 
 export type { Access, Ctx, Role, Rule, TablePolicy } from './access';
+
+/** A campaign's columns its sending run writes (src/lib/mailing/send.ts), null on every draft. */
+export const SENT_COLUMNS = ['html', 'text_rendered', 'vars', 'started_at', 'sent_at', 'claim_token', 'claimed_at'];
 
 export const POLICIES: Record<string, TablePolicy> = {
   campaign_batches: readOnly(editors),
@@ -16,8 +20,9 @@ export const POLICIES: Record<string, TablePolicy> = {
   campaign_sends: readOnly(editors),
   link_clicks: readOnly(editors),
   mail_events: readOnly(editors),
-  // Editors save campaigns only as drafts; sending, scheduling and approving are admins'.
-  campaigns: all(editors, adminsOrEditorsWhen({ col: 'status', op: 'eq', value: 'draft' }, (r) => r.status === 'draft')),
+  // Editors save campaigns only as drafts, and never what sending writes (the frozen email, its claim and
+  // dates: SENT_COLUMNS); sending, scheduling and approving are admins'.
+  campaigns: all(editors, adminsOrEditorsWhen({ col: 'status', op: 'eq', value: 'draft' }, (r) => r.status === 'draft' && SENT_COLUMNS.every((k) => r[k] == null))),
   // Editors change a digest only while it is off.
   digests: all(editors, adminsOrEditorsWhen({ col: 'enabled', op: 'eq', value: false }, (r) => r.enabled === false)),
   compose_jobs: all(editors, editors),
@@ -27,7 +32,9 @@ export const POLICIES: Record<string, TablePolicy> = {
   entry_drafts: all(editors, editors),
   entry_terms: all(editors, editors),
   forms: all(editors, editors),
-  mail_segments: all(editors, editors),
+  // Editors make segments; changes and deletes go through the segments API, which checks (as the server)
+  // that no campaign waiting to go out or digest that is on uses the rules an editor changes.
+  mail_segments: { select: editors, insert: editors, update: admins, delete: admins },
   media: all(editors, editors),
   revisions: all(editors, editors),
   // A campaign's saved versions (src/lib/mailing/revisions.ts): written by the server (the campaigns API).
@@ -78,6 +85,26 @@ export const POLICIES: Record<string, TablePolicy> = {
   },
 };
 
+/** Tables of people's own details, closed to everyone but admins on a demo (Demo mode, policyFor). */
+export const DEMO_PRIVATE = new Set([
+  'form_submissions',
+  'contacts',
+  'contact_lists',
+  'members',
+  'shop_orders',
+  'shop_order_events',
+  'donations',
+  'donation_plans',
+  'ticket_orders',
+  'ticket_waitlist',
+  'share_comments',
+  'campaign_sends',
+  'link_clicks',
+  'mail_events',
+  'mail_log',
+  'mail_suppressions',
+]);
+
 /** The core's policies with the site's (src/site/db.ts) for its own tables; a core table keeps the core's. */
 export const withSitePolicies = (core: Record<string, TablePolicy>, site: Record<string, TablePolicy>): Record<string, TablePolicy> => ({ ...site, ...core });
 const ALL_POLICIES = withSitePolicies(POLICIES, SITE_POLICIES);
@@ -90,6 +117,9 @@ export function policyFor(table: string, op: 'select', ctx: Ctx): boolean | Filt
 export function policyFor(table: string, op: 'insert' | 'update' | 'delete', ctx: Ctx, write: true): boolean | Rule;
 export function policyFor(table: string, op: 'select' | 'insert' | 'update' | 'delete', ctx: Ctx, _write?: true): boolean | Filter | Rule {
   if (ctx.role === 'service') return true;
+  // On a demo, visitors are editors: what other visitors gave (their submissions, orders, addresses,
+  // comments) is the demo's owners' (admins) alone.
+  if (ctx.role !== 'admin' && DEMO_PRIVATE.has(table) && isDemo()) return false;
   const p = ALL_POLICIES[table];
   if (!p || ctx.role === 'none') return false;
   const access = p[op];

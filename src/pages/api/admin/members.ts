@@ -11,6 +11,7 @@ import { memberSettings } from '../../../lib/members/config';
 import { invite, passwordPage, resendInvite } from '../../../lib/admin/invite';
 import { deleteUser, passwordToken, userByEmail, userById } from '../../../lib/auth';
 import { passwordEmail, sendLink } from '../../../lib/auth/mail';
+import { flashParams } from '../../../lib/admin/flash';
 
 const STATUSES = ['pending', 'active', 'suspended'];
 const date = (v: FormDataEntryValue | null) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
@@ -20,7 +21,7 @@ export const POST: APIRoute = async ({ request, locals, redirect, url }) => {
   if (locals.user?.role !== 'admin') return new Response('Admins only', { status: 403 });
   const form = await request.formData();
   const action = String(form.get('action') ?? '');
-  const back = (msg: string, ok = false) => redirect(`/admin/members/?${ok ? 'ok' : 'error'}=${encodeURIComponent(msg)}${form.get('return') ? `&${String(form.get('return')).replace(/^[?&]/, '')}` : ''}`, 303);
+  const back = (msg: string, ok = false) => redirect(`/admin/members/?${flashParams(ok ? 'ok' : 'error', msg)}${form.get('return') ? `&${String(form.get('return')).replace(/^[?&]/, '')}` : ''}`, 303);
   const { data: site } = await locals.db.from('settings').select('value').eq('key', 'site').maybeSingle();
   const levels = memberSettings(site?.value).levels;
   const level = (v: FormDataEntryValue | null) => (levels.some((l) => l.id === v) ? String(v) : '');

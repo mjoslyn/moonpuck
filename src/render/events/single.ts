@@ -1,6 +1,7 @@
 // A single event: hero, description with a details sidebar (date, time, venue, cost, categories, add to
 // calendar), and the day-by-day schedule when the event has one.
 import type { Env, Renderer } from '../env';
+import { escUrl } from '../c/style';
 import type { Entry } from '../../lib/types';
 import { eventTimes, venueIdOf, hasEnded, SITE_TZ } from '../../lib/events/model';
 import { mediaImage, mediaImgTag, markImages } from '../../lib/media/image';
@@ -86,7 +87,7 @@ function details(env: Env, e: Entry): string {
   const tickets = ticketPriceSummary(env);
   if (tickets) out += box('Tickets', `<p>${esc(tickets)}</p><p class="c-event__map"><a href="${pageTicketsAnchor(env.ctx)}">Get tickets</a></p>`);
   else if (cost) out += box('Cost', `<p>${esc(cost)}</p>`);
-  if (website) out += box('Website', `<p><a href="${esc(website)}" target="_blank" rel="noopener">${esc(String(website).replace(/^https?:\/\/(www\.)?|\/$/g, ''))}</a></p>`);
+  if (website) out += box('Website', `<p><a href="${escUrl(String(website))}" target="_blank" rel="noopener">${esc(String(website).replace(/^https?:\/\/(www\.)?|\/$/g, ''))}</a></p>`);
   if (cats.length) out += box('Category', `<p>${cats.map((t) => (termPagesOn(env.ctx.settings.site, t.taxonomy) ? `<a href="${termLink(t)}" rel="tag">${esc(t.name)}</a>` : esc(t.name))).join(', ')}</p>`);
   return out;
 }

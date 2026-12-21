@@ -183,7 +183,8 @@ export const rateKey = (to: CarrierAddress, weight: number, c: CarrierSettings, 
 
 // New lookups a buyer's checkout may make (each a shipment at the carrier service): per visitor and in
 // all, in each running copy of the Worker, so a script can't spend the shop's API allowance. Over them a
-// visitor gets no carrier rates until the window passes; checkout itself isn't limited.
+// visitor gets no carrier rates until the window passes. Checkout counts too, but rates the cart already
+// looked up come from the cache, which counts nothing.
 const LOOKUP_WINDOW_MS = 10 * 60_000;
 export const LOOKUPS_PER_VISITOR = 30;
 export const LOOKUPS_IN_ALL = 300;
@@ -215,7 +216,7 @@ export function carrierSource(carrier: Carrier, c: CarrierSettings, unit: string
       const hit = cache.get(key);
       let rates = hit && Date.now() - hit.at < CACHE_MS ? hit.rates : null;
       if (!rates) {
-        // A buyer's cart (`client`) is limited; checkout, which charges, isn't.
+        // A buyer's cart and checkout (`client`) are limited; a cached lookup above counts nothing.
         if (client !== undefined && !mayLookUp(client)) return [];
         rates = await offered(carrier, c, to, weight, unit, currency);
         cache.delete(key);

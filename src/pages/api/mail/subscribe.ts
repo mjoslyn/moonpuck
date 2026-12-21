@@ -8,6 +8,7 @@ import { loadLists, loadMailing, signUp } from '../../../lib/mailing/contacts';
 import { safeNext } from '../../../lib/members/account';
 import { clientIp } from '../../../lib/mailing/request';
 import { cleanTags } from '../../../lib/mailing/segments';
+import { mailErrorCode } from '../../../lib/mailing/messages';
 
 /** Confirmation emails a minute, site-wide, before the form answers "try again in a minute". */
 const PER_MINUTE = 30;
@@ -24,7 +25,7 @@ export const POST: APIRoute = async ({ request, redirect, url }) => {
   };
   const db = serviceClient();
   const { settings } = await loadMailing(db);
-  if (!settings.enabled) return to({ subscribe_error: 'Sign-ups are closed.' });
+  if (!settings.enabled) return to({ subscribe_error: 'closed' });
   // A filled-in honeypot: act as if it worked.
   if (String(form.get('_hp') ?? '').trim()) return to({ subscribe: 'sent' });
   // Counted by the confirmation emails sent in the last minute (one per address), whatever the sign-up was for.
@@ -49,5 +50,5 @@ export const POST: APIRoute = async ({ request, redirect, url }) => {
     // The block's tags (signUp adds them to a new address, to one on file once it confirms).
     tags: cleanTags(String(form.get('tags') ?? '')).slice(0, 5),
   });
-  return result.ok ? to({ subscribe: 'sent' }) : to({ subscribe_error: result.error });
+  return result.ok ? to({ subscribe: 'sent' }) : to({ subscribe_error: mailErrorCode(result.error) });
 };

@@ -19,8 +19,24 @@ import { defaultTemplate } from '../../../../lib/email-templates';
 import { recordCampaignRevision } from '../../../../lib/mailing/revisions';
 import { revokeCampaignShares } from '../../../../lib/share/links';
 import { isStale, STALE } from '../../../../lib/admin/save';
+import { flashParams } from '../../../../lib/admin/flash';
 
 const SENDABLE = ['draft', 'review', 'paused', 'failed'];
+/**
+ * What a campaign that hasn't started holds of a send cleared as it is sent, scheduled or approved, so the
+ * run freezes the email afresh (with its footer) whatever a draft was saved with; a plain draft's approval
+ * goes too (the admin sending it is who approves it).
+ */
+const unsent = (c: Campaign) => ({
+  html: null,
+  text_rendered: null,
+  vars: null,
+  recipients: 0,
+  claim_token: null,
+  claimed_at: null,
+  sent_at: null,
+  ...(c.status === 'draft' && !c.digest_id ? { approved_by: null, approved_at: null } : {}),
+});
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
 const ids = (v: unknown) => (Array.isArray(v) ? [...new Set(v.map(Number).filter((n) => Number.isInteger(n) && n > 0))] : []);
 
@@ -55,7 +71,7 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
   if (action === 'unpause') {
     if (!admin) return fail('Admins only', 403);
     await setPaused(serviceClient(), null);
-    return isForm ? redirect('/admin/mailing-lists/?ok=Sending%20resumed.', 303) : Response.json({ ok: true });
+    return isForm ? redirect(`/admin/mailing-lists/?${flashParams('ok', 'Sending resumed.')}`, 303) : Response.json({ ok: true });
   }
 
   const id = Number(body.id);
@@ -145,7 +161,7 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
         at = localToUtc(`${String(body.at).replace('T', ' ')}:00`, SITE_TZ);
         if (Date.parse(at) < Date.now() - 60_000) return fail('That time has passed.');
       }
-      const { error } = await svc.from('campaigns').update({ status: 'scheduled', scheduled_at: at, sent_by: locals.user!.id, error: '', ...(c.status === 'review' ? { approved_by: locals.user!.id, approved_at: new Date().toISOString() } : {}) }).eq('id', id);
+      const { error } = await svc.from('campaigns').update({ status: 'scheduled', scheduled_at: at, sent_by: locals.user!.id, error: '', ...(c.status === 'review' ? { approved_by: locals.user!.id, approved_at: new Date().toISOString() } : {}), ...(c.started_at ? {} : unsent(c)) }).eq('id', id);
       if (error) return fail(error.message);
       await revokeCampaignShares(svc, id);
       if (action === 'send') await startSending(id, new URL(request.url).origin);
@@ -155,7 +171,7 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
       if (c.status !== 'review') return fail('This issue isn’t waiting for approval.');
       const problem = ready();
       if (problem) return fail(problem);
-      const { error } = await svc.from('campaigns').update({ status: 'scheduled', approved_by: locals.user!.id, approved_at: new Date().toISOString() }).eq('id', id);
+      const { error } = await svc.from('campaigns').update({ status: 'scheduled', approved_by: locals.user!.id, approved_at: new Date().toISOString(), ...(c.started_at ? {} : unsent(c)) }).eq('id', id);
       if (!error) await revokeCampaignShares(svc, id);
       return error ? fail(error.message) : Response.json({ ok: true });
     }

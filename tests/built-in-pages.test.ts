@@ -30,7 +30,7 @@ describe('built-in pages', () => {
     expect(account).toContain('action="/api/members/login"');
     expect(account).not.toContain('action="/api/members/signup"');
     expect(account).toContain('href="/sign-up/?next=%2Fmembers%2F">Create an account</a>');
-    const signup = await renderRequest(new URL('http://localhost/sign-up/?next=/members/&error=Enter%20your%20name.'), db);
+    const signup = await renderRequest(new URL('http://localhost/sign-up/?next=/members/&error=name'), db);
     expect(signup.status).toBe(200);
     expect(signup.html).toContain('action="/api/members/signup"');
     expect(signup.html).not.toContain('action="/api/members/login"');

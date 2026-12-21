@@ -7,6 +7,7 @@ import { siteDb } from '../src/lib/db/site';
 import type { PuckItem } from '../src/lib/puck/types';
 import { MIGRATIONS as SITE_MIGRATIONS } from '../src/site/migrations';
 import { migrateCollectionLayout } from '../src/lib/content/collections';
+import { refreshMembersBodyText } from '../src/lib/content/members-body-text';
 
 // The site's migrations (src/site/migrations/index.ts), then the core's (collection columns and gap).
 const MIGRATIONS: ((items: PuckItem[]) => PuckItem[])[] = [...SITE_MIGRATIONS, migrateCollectionLayout];
@@ -70,4 +71,7 @@ for (const r of await all('revisions', 'id, content')) {
   const { error } = await db.from('revisions').update({ content }).eq('id', r.id);
   if (error) throw error;
 }
+// body_text without what Members only blocks hold (it once had their text; the content is unchanged).
+const members = await refreshMembersBodyText(db, { dry });
+if (members.length) counts['entries body_text (members only)'] = members.length;
 console.log(counts);

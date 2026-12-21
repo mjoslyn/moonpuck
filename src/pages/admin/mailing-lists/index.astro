@@ -1,4 +1,5 @@
 ---
+import { readFlash } from '../../../lib/admin/flash';
 // Mailing (Settings > Mailing Lists turns it on): campaigns, weekly digests, contacts and lists, a tab each
 // (?tab=). Editors write campaigns and digests; admins send them, and manage contacts and lists.
 import Admin from '../../../layouts/Admin.astro';
@@ -20,8 +21,8 @@ const state = await mailingState(db);
 const mailgun = mailgunStatus();
 const TABS: [string, string][] = [['campaigns', 'Campaigns'], ['digests', 'Weekly digests'], ['contacts', 'Subscribers'], ['lists', 'Lists'], ['segments', 'Segments']];
 const tab = TABS.some(([k]) => k === Astro.url.searchParams.get('tab')) ? Astro.url.searchParams.get('tab')! : 'campaigns';
-const ok = Astro.url.searchParams.get('ok');
-const error = Astro.url.searchParams.get('error');
+const ok = readFlash(Astro.url, 'ok');
+const error = readFlash(Astro.url, 'error');
 const when = (s?: string | null) => (s ? new Date(s).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: SITE_TZ }) : '');
 const input = 'rounded border border-admin-ink/15 bg-white px-2 py-1 text-sm outline-none focus:border-admin-accent';
 const btn = 'rounded-sm bg-admin-ink px-4 py-2 text-xs font-semibold tracking-wider text-white uppercase hover:bg-admin-accent';

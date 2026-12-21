@@ -6,6 +6,7 @@ import { termLink } from '../../../lib/permalink';
 import { redirectMovedEntry } from '../../../lib/redirects';
 import { siteDb } from '../../../lib/db/site';
 import { termFieldsFor } from '../../../lib/page-meta';
+import { flashParams } from '../../../lib/admin/flash';
 
 /**
  * Manage a taxonomy's terms from Content > Taxonomies (form posts, back to the taxonomy's tab):
@@ -24,7 +25,7 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
   const taxonomy = String(form.get('taxonomy') ?? '');
   const action = String(form.get('action') ?? '');
   const id = Number(form.get('id')) || 0;
-  const back = (key: 'error' | 'notice', msg: string) => redirect(`/admin/?type=terms&taxonomy=${encodeURIComponent(taxonomy)}&${key}=${encodeURIComponent(msg)}`, 303);
+  const back = (key: 'error' | 'notice', msg: string) => redirect(`/admin/?type=terms&taxonomy=${encodeURIComponent(taxonomy)}&${flashParams(key, msg)}`, 303);
   if (!isTaxonomy(taxonomy)) return redirect('/admin/?type=terms', 303);
   const flat = isFlat(taxonomy);
 

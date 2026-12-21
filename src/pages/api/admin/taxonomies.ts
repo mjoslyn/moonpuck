@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { ARCHIVE_PATHS, CODE_TAXONOMIES, TAXONOMY_BASES, TYPE_BASES, codeTypesOf, isTaxonomy, site } from '../../../lib/site';
 import { refreshSiteTimezone } from '../../../lib/site/timezone';
 import { baseProblem, cleanBase, madeTaxonomiesFrom, taxonomyName, taxonomyTypesFrom, type MadeTaxonomy } from '../../../lib/site/taxonomy-settings';
+import { flashParams } from '../../../lib/admin/flash';
 
 /**
  * Taxonomies set in the admin (Content > Taxonomies, admins only; form posts, back to the taxonomy's tab),
@@ -15,7 +16,7 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
   const form = await request.formData();
   const action = String(form.get('action') ?? '');
   let taxonomy = String(form.get('taxonomy') ?? '');
-  const back = (key: 'error' | 'notice', msg: string, tab = taxonomy) => redirect(`/admin/?type=terms${tab ? `&taxonomy=${encodeURIComponent(tab)}` : ''}&${key}=${encodeURIComponent(msg)}`, 303);
+  const back = (key: 'error' | 'notice', msg: string, tab = taxonomy) => redirect(`/admin/?type=terms${tab ? `&taxonomy=${encodeURIComponent(tab)}` : ''}&${flashParams(key, msg)}`, 303);
 
   const { data: row, error: readErr } = await db.from('settings').select('value').eq('key', 'site').maybeSingle();
   if (readErr) return back('error', readErr.message);

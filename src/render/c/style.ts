@@ -1,5 +1,7 @@
 // Block styles: every visual setting a content block can carry, stored as CSS values (design tokens
 // as var(--color-*), var(--space-*), var(--text-*)) and emitted as an inline style.
+import { runsScript } from '../../lib/text/script-url';
+
 export interface Sides {
   top?: string;
   right?: string;
@@ -101,6 +103,10 @@ export function attrs(classes: (string | false | null | undefined)[], decls: Dec
 }
 
 export const escAttr = (s: string) => s.replace(/&(?!(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]*);)/gi, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** An address for href or src: escaped as escAttr does, or empty when the browser would read it (its
+ *  character references decoded) as one that runs script. */
+export const escUrl = (s: string) => (runsScript(s) ? '' : escAttr(s));
 
 /** Width / float classes shared by blocks that sit in a flow. */
 export function alignClass(width?: string): string | null {

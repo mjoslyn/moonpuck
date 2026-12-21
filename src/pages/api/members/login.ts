@@ -14,7 +14,8 @@ export const POST: APIRoute = async ({ request, redirect, url }) => {
   const confirm = cleanConfirm(form.get('confirm'));
   const res = await signIn(String(form.get('email') ?? '').trim(), String(form.get('password') ?? ''), request, true, confirm);
   if (!res.ok) {
-    if (res.unconfirmed) await sendConfirmation(res.unconfirmed.email, url.origin, next).catch((e) => console.error(`members: confirmation email failed: ${e.message}`));
+    // A new link, at most CONFIRM_EMAILS_PER_HOUR an hour to one address (sendConfirmation).
+    if (res.unconfirmed) await sendConfirmation(res.unconfirmed.email, url.origin, next);
     // A wrong password keeps the link's token, so the next try can still confirm.
     return redirect(accountUrl({ error: res.error, next, confirming: res.unconfirmed ? undefined : confirm || undefined }), 303);
   }

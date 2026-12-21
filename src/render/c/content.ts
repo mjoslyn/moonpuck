@@ -5,7 +5,7 @@ import { demoOn } from '../../lib/demo/flag';
 import type { Renderer, Env } from '../env';
 import { mediaImage, mediaImgTag, mediaUrl } from '../../lib/media/image';
 import { docLabel, fileSize } from '../../lib/media/documents';
-import { attrs, alignClass, escAttr, itemDecls, styleDecls, type Decl } from './style';
+import { attrs, alignClass, escAttr, escUrl, itemDecls, styleDecls, type Decl } from './style';
 import { layout } from './layout';
 import { focalFor, parseRatio } from '../../lib/media/focal';
 import type { Media } from '../../lib/types';
@@ -86,7 +86,7 @@ export const image: Renderer = (b, env) => {
   const points = hasOwnFocal(a) ? screenFocal(a, m, [ratio, ratio, ratio]) : [];
   let img = imageTag(env, a, points.length ? { style: 'object-position:var(--focal-at)' } : {});
   if (!img) return '';
-  if (a.href) img = `<a href="${escAttr(a.href)}"${a.target ? ` target="${escAttr(a.target)}"` : ''}${a.rel ? ` rel="${escAttr(a.rel)}"` : ''}>${img}</a>`;
+  if (a.href) img = `<a href="${escUrl(a.href)}"${a.target ? ` target="${escAttr(a.target)}"` : ''}${a.rel ? ` rel="${escAttr(a.rel)}"` : ''}>${img}</a>`;
   const caption = a.caption ? `<figcaption>${a.caption}</figcaption>` : '';
   const fill = a.scale && !a.aspectRatio && !a.imgHeight && !a.cover;
   // Cover: the image fills the block it is in, behind the rest (as the card image's option); Shade
@@ -113,7 +113,7 @@ export const button: Renderer = (b) => {
   outer.push(...styleDecls(wrap));
   const linkDecls = styleDecls(inner);
   const tag = a.href ? 'a' : 'button';
-  const href = a.href ? ` href="${escAttr(a.href)}"` : ' type="button"';
+  const href = a.href ? ` href="${escUrl(a.href)}"` : ' type="button"';
   const target = a.target ? ` target="${escAttr(a.target)}"` : '';
   const rel = a.rel ? ` rel="${escAttr(a.rel)}"` : '';
   const link = `<${tag} class="c-button__link"${href}${target}${rel}${linkDecls.length ? ` style="${escAttr(linkDecls.map(([p, v]) => `${p}:${v}`).join(';'))}"` : ''}>${a.text ?? ''}</${tag}>`;
@@ -207,7 +207,7 @@ export const hero: Renderer = (b, env) => {
   const pos = points.length ? 'object-position:var(--focal-at)' : undefined;
   const img = a.mediaId || a.src ? imageTag(env, { mediaId: a.mediaId, src: a.src, alt: '', size: 'full' }, { className: 'c-hero__image', style: pos }).replace(/\swidth="\d+"|\sheight="\d+"/g, '').replace(/<img\b/, '<img data-cms-img="cover"') : '';
   const level = a.level === 2 ? 2 : 1;
-  const btn = (label: unknown, href: unknown, cls: string) => (label && href ? `<a class="c-hero__button ${cls}" href="${escAttr(String(href))}">${esc(String(label))}</a>` : '');
+  const btn = (label: unknown, href: unknown, cls: string) => (label && href ? `<a class="c-hero__button ${cls}" href="${escUrl(String(href))}">${esc(String(label))}</a>` : '');
   const buttons = btn(a.primaryLabel, a.primaryHref, 'is-primary') + btn(a.secondaryLabel, a.secondaryHref, 'is-secondary');
   const height = a.height === 'large' || a.height === 'medium' ? a.height : 'screen';
   // The overlay that keeps the text readable: how dark (medium by default) and where it is darkest.
@@ -330,7 +330,7 @@ export const embed: Renderer = (b) => {
   const a = b.attrs;
   const d: Decl[] = a.ratio ? [['--embed-ratio', `${(100 / Number(a.ratio)).toFixed(2)}%`]] : [];
   // A demo (src/lib/demo) shows no embedded markup, only the link.
-  const body = (!demoOn() && a.html) || (a.url ? `<a href="${escAttr(a.url)}">${esc(a.url)}</a>` : '');
+  const body = (!demoOn() && a.html) || (a.url ? `<a href="${escUrl(a.url)}">${esc(a.url)}</a>` : '');
   return `<figure ${root(a, ['c-embed', a.provider ? `is-${a.provider}` : null, a.ratio ? 'is-responsive' : null], d)}><div class="c-embed__wrapper">${body}</div>${a.caption ? `<figcaption>${a.caption}</figcaption>` : ''}</figure>`;
 };
 
@@ -360,9 +360,9 @@ export const file: Renderer = (b, env) => {
   const button = a.button === '' ? '' : String(a.button ?? 'Download');
   return (
     `<div ${root(a, ['c-file'])}>` +
-    `<a class="c-file__link" href="${escAttr(href)}">${esc(name)}</a>` +
+    `<a class="c-file__link" href="${escUrl(href)}">${esc(name)}</a>` +
     (meta ? `<span class="c-file__meta">${esc(meta)}</span>` : '') +
-    (button ? `<a class="c-file__button" href="${escAttr(href)}" download aria-label="${escAttr(`${button}: ${name}`)}">${esc(button)}</a>` : '') +
+    (button ? `<a class="c-file__button" href="${escUrl(href)}" download aria-label="${escAttr(`${button}: ${name}`)}">${esc(button)}</a>` : '') +
     `</div>`
   );
 };

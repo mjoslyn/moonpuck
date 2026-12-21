@@ -153,7 +153,10 @@ export async function runCampaign(id: number, token: string): Promise<void> {
   try {
     const paused = await mailingPaused(db);
     if (paused) return release(db, id, { status: 'paused', error: `Sending is paused: ${paused}` });
-    if (!c.html) {
+    // Frozen once: the email and its batches. An email without batches (written by anyone but freeze) is
+    // made again, so what goes out is always rendered here, with its footer.
+    const { count: made } = await db.from('campaign_batches').select('id', { count: 'exact', head: true }).eq('campaign_id', id);
+    if (!c.html || !made) {
       const problem = await freeze(db, c);
       if (problem.startsWith('skip:')) return release(db, id, { status: 'skipped', error: problem.slice(5) });
       if (problem) return release(db, id, { status: 'failed', error: problem });

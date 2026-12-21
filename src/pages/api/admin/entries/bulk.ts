@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { addressTakenBy, uniqueSlug, refused } from '../../../../lib/admin/save';
 import { isPlaceholderSlug, slugify } from '../../../../lib/slug';
 import { publishNeedsCheck } from '../../../../lib/a11y-gate';
+import { setFlash } from '../../../../lib/admin/flash';
 
 /**
  * Bulk actions from the content list (form post { ids[], action, back }): publish, draft (unpublish),
@@ -19,7 +20,7 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
   const ids = [...new Set(form.getAll('ids').map(Number).filter((n) => n > 0))];
   const back = new URL(String(form.get('back') || '/admin/'), 'http://x');
   const done = (notice: string) => {
-    back.searchParams.set('notice', notice);
+    setFlash(back, 'notice', notice);
     return redirect(`/admin/${back.search}`, 303);
   };
   if (!['publish', 'draft', 'trash', 'restore', 'delete', 'add-term', 'remove-term', 'feature', 'unfeature'].includes(action)) return done('Choose an action.');

@@ -5,7 +5,7 @@
 // and corrects what's left from GET /api/shop/availability, since a cached page can be a minute old.
 import type { Env, Renderer } from '../env';
 import type { Entry } from '../../lib/types';
-import { esc } from '../html';
+import { esc, jsonAttr } from '../html';
 import { attrs, escAttr, styleDecls } from './style';
 import { formatMoney } from '../../lib/payments/money';
 import { downsize, mediaImage, mediaImgTag, mediaUrl } from '../../lib/media/image';
@@ -28,7 +28,6 @@ export const STOCK_KEY = 'shop-stock';
 export const CART_SCRIPT = '<script src="/assets/js/cart.js" defer></script>';
 
 /** A JSON value in an attribute (every & escaped, so text that looks like an entity stays as it is). */
-const jsonAttr = (v: unknown) => JSON.stringify(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const root = (a: Record<string, any>, base: string[]) => attrs([...base, a.className], styleDecls(a.style), { id: a.anchor });
 const note = (env: Env, text: string) => (env.ctx.editor ? `<div class="cms-editor-note">${esc(text)}</div>` : '');
 

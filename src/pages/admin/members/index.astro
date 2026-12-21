@@ -1,4 +1,5 @@
 ---
+import { readFlash } from '../../../lib/admin/flash';
 // Members (admins; Settings > Members turns them on): everyone with a membership, by status, with their
 // level, expiry and notes to change; sign-ups waiting for approval first. Actions post to /api/admin/members.
 import Admin from '../../../layouts/Admin.astro';
@@ -25,8 +26,8 @@ const shown = all
   .filter((m) => !q || `${m.name} ${m.email}`.toLowerCase().includes(q))
   .sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending'));
 const ret = new URLSearchParams({ ...(tab !== 'all' ? { status: tab } : {}), ...(q ? { q } : {}) }).toString();
-const ok = Astro.url.searchParams.get('ok');
-const error = Astro.url.searchParams.get('error');
+const ok = readFlash(Astro.url, 'ok');
+const error = readFlash(Astro.url, 'error');
 const when = (s?: string | null) => (s ? new Date(s).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: SITE_TZ }) : '');
 const levelName = (id: string) => settings.levels.find((l) => l.id === id)?.name ?? (id || 'No level');
 const input = 'rounded border border-admin-ink/15 bg-white px-2 py-1 text-sm outline-none focus:border-admin-accent';

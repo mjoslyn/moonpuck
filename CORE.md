@@ -189,7 +189,9 @@ Entries have a `type` (from the site config) and terms a `taxonomy`; custom valu
 `timezone`), `all_day`, `cost`, `website`, `venue` (entry id), `featured`, `recurrence`, `schedule`.
 Image fields hold a media id (imports, Compose) or an image's address (what the editor's picker saves). `entries.body_text` is the entry's readable text, filled from its
 content by the query layer whenever `content` is written (`src/lib/content/body-text.ts`), for search
-and event descriptions. Site-wide values are in `settings` (`site`, `options`). Schema:
+and event descriptions; what a Members only block holds is left out (`MEMBERS_ONLY`), and
+`scripts/migrate-content.ts` rewrites body_text written before that (`refreshMembersBodyText`, keeping
+`updated_at`). Site-wide values are in `settings` (`site`, `options`). Schema:
 `db/migrations/` (D1).
 
 ## Components
@@ -681,7 +683,8 @@ term fires a cancelable `c-search:term` on the form.
   `c-filters:change` ({ taxonomy, ids }). Listed entries whose
   `featured` field is set get `is-featured`.
 - **Map** (`map`, `src/render/c/map.ts`, `public/assets/js/map.js`, Leaflet): pins for a type's
-  published entries with coordinates (field names are settings), linking to each with its address;
+  published entries with coordinates (field names are settings), linking to each with its address
+  (map.js links a pin only to an address on the site);
   it can follow a Filters block's taxonomy, show featured entries only until filtered, leave out
   entries with a given field on, and take a centre, zoom and height.
 - **Navigation** (`navigation`, `src/render/c/navigation.ts`, `public/assets/js/navigation.js`): the
@@ -721,12 +724,13 @@ home page when empty; other sites refused), lower case with hyphens for spaces a
 on `SITE_URL` (else the request's address), replacing any utm values the address had and keeping its other
 query values and anchor; the names already counted are suggested, and the link is copied or opened. **The Stats
 cookie** (Settings > Stats, `settings.site.stats.cookies`): stats.js keeps a random id in `site_vid` (13
-months) and sends it; the visitor is kept under its hash (`cookieHash`, `site_stat_visitors.cookie`, kept
+months) and sends it (taken only while the setting is on, read once a minute); the visitor is kept under its hash (`cookieHash`, `site_stat_visitors.cookie`, kept
 as long as the counts; migration `*_site_stats_cookie.sql`), so Visitors counts each once over the range
 and the screen shows return visits (`cookieVisitors` in `stats_summary`). While a consent banner is on
 (see Popups) the cookie is set only after the visitor accepts; without one Settings warns. A
 day holds at most `STATS_DAY_ROWS` (5,000) rows, past which only rows it has are counted, so made-up
-addresses can't fill the table. Counts older than `STATS_KEEP_DAYS` (400) go hourly. Not synced or backed
+addresses can't fill the table, and `STATS_DAY_VISITORS` (20,000) visitors, past which new ones aren't
+counted. Counts older than `STATS_KEEP_DAYS` (400) go hourly. Not synced or backed
 up. The screen's introduction says how visitors are counted: without cookies, or with the Stats cookie
 and whether a consent banner gates it (a warning when none does).
 
@@ -755,7 +759,9 @@ code snippets kept for consent and fires `c-consent` (the Stats cookie starts); 
 Settings > Code snippets (admins; `settings.site.snippets`, `src/lib/snippets.ts`): markup put on every
 page as written (analytics, chat, verification tags): `head` at the end of `<head>`, `bodyStart` right
 after `<body>`, `footer` before `</body>` (`renderRequest`, after texturize, so it is never changed). Not on
-previews. Up to `SNIPPET_MAX` (20,000) characters each. A place ticked **Only after visitors accept
+previews, nor on a page whose address carries a token (`TOKEN_PARAMS`, `carriesToken` in `src/render/page.ts`:
+`order`, `donation`, `plan`, `form_payment`, `t`, `confirm`, `confirming`, `token`), which analytics there would
+record. Up to `SNIPPET_MAX` (20,000) characters each. A place ticked **Only after visitors accept
 cookies** (`snippets.consent`) is kept in a `<template data-consent-snippet>` that popups.js puts in place,
 its scripts run in order, once the visitor accepts in the consent banner (`snippetAt`). Synced with the other settings.
 
@@ -786,7 +792,8 @@ fills its fields (those with a `compose` hint in the site config) from the mater
 (just the changed fields). The editor applies updates to its sidebar form (`LivePage.setFields`),
 saved with the page. `src/lib/compose/`: `materials.ts` keeps a registry with stable ids (image-1,
 doc-1...; PDFs in the store's `compose/` folder, link text fetched once with private addresses refused (`private-address.ts`, a subnet list that also
-reads IPv4 addresses written as IPv6; `scripts/checks/private-address.ts`),
+reads IPv4 addresses written as IPv6 and refuses the ranges that carry one: IPv4-compatible, NAT64, Teredo,
+6to4; `scripts/checks/private-address.ts`),
 images re-encoded to JPEG for Claude); `claude.ts` sends the whole conversation (prompt-cached for an hour: the system prompt and the conversation up to the latest message; the page's current sections and fields follow the cache breakpoint) and
 Claude either replies or calls `build_page` with the complete page plan (`spec.ts`); `build.ts` turns
 the plan into components in the house style (each band full width, `width: 'full'`, so a template's content
@@ -828,6 +835,12 @@ conversation.
   (`page.ts`), `prepare()` all data (queries, media, parts, patterns, site block hooks), render items
   (`engine.ts` and the registry in `blocks/index.ts`, plus the site's blocks), then `texturize` the
   whole output (smart quotes, dashes).
+- Addresses blocks put in href (Button, Image, Hero, Embed, File, Field, Featured image links, Donation
+  progress, an event's website; `escUrl`, `src/render/c/style.ts`) are left empty when the browser would
+  read them as script (`runsScript`, `src/lib/text/script-url.ts`: character references with any number of
+  leading zeros decoded, again until nothing changes, then spaces and controls skipped). JSON in data
+  attributes is written with every `&` encoded (`jsonAttr`, `src/render/html.ts`), unlike `esc`, which keeps
+  references, so text holding `&quot;` can't end a string in it.
 - `src/lib/text/` (texturize, autop, entities), `src/lib/date-format.ts` (PHP-style date formats stored
   in content), `src/lib/media/image.ts` (image markup), `src/lib/permalink.ts`.
 - CSS: `src/styles/site.css` (Tailwind, no preflight; on the site's pages `body > .c-page` is a column at
@@ -1013,7 +1026,9 @@ shows until it is published) and its notification emails (heading, text, the ans
 `{key}` tags become the form's (`{Label:f3}`, unknown ones dropped); fields it keeps by id keep their id,
 answers and settings, Product fields stay as they are, and a rewritten email keeps the addresses,
 reply-to and sender of the one it replaces and its design's look (else the default form template's).
-`applyComposed` turns the answer into the builder's state; nothing is saved until the form is.
+`applyComposed` turns the answer into the builder's state; nothing is saved until the form is. Fields'
+descriptions and consent wording keep only inline formatting and safe links (`cleanInlineHtml`); choice
+labels are shown as text.
 Notifications from before the builder send their message as before until opened there. Mail goes out through
 Cloudflare Email Service when the Worker has its `EMAIL` binding (`"send_email": [{ "name": "EMAIL" }]` in
 `wrangler.jsonc`; the sender's domain onboarded under Email Sending), else over SMTP
@@ -1219,7 +1234,8 @@ tickets (30-120 minutes), and the emails with the reminder's and follow-up's tim
   nothing. `ticket_order_create` also limits one buyer per event in the same statement: at most 5 orders
   not paid for in an hour per address (`ticket_orders.ip`, IPv6 as its /64) and per email, and unpaid
   held tickets (with free ones from the last hour) per address at twice the most per order; a refused
-  order goes back with `?tickets=limit`.
+  order goes back with `?tickets=limit`. Before it, one address starts at most `ADDRESS_PER_MINUTE` (5)
+  orders a minute across events, then an event takes 30 a minute in all (`?tickets=busy`).
 - Attendee list (`/admin/tickets/`, a ticket's page `/admin/tickets/<ticket id>/[?date=][&on=<event id>]`;
   an event's id there leads to its ticket's; actions `POST /api/admin/tickets`,
   `GET /api/admin/tickets/attendees.csv`, with the page each order was bought on): orders by the event they
@@ -1269,15 +1285,17 @@ member (`renderRequest` drops the viewer's membership), and the editor offers no
   address still resolves: `Loader.lockedEntry`
   reads its title, excerpt, featured image, template, SEO and access only (`Entry.locked`), and the page
   renders with its Page content block as a sign-in prompt (`lockedContent`, `src/render/c/members.ts`).
-- **Members only block** (`members`, a container): its blocks for members (of `attrs.levels`), editors
-  and the editor's canvas; for everyone else `attrs.message` (else the settings' message) and a sign-in
+- **Members only block** (`members`, a container): its blocks (never in `body_text`, so search, feeds and
+  excerpts don't show them) for members (of `attrs.levels`), editors and the editor's canvas; for everyone else `attrs.message` (else the settings' message) and a sign-in
   link, or nothing (`attrs.hide`). The database API is closed to everyone but editors (see Database
   access), so the page's stored content can't be read around it.
 - **Personal pages**: what depends on the viewer (a locked entry, a Members only, Member account or Member sign-up
   block, tickets with member prices) sets `RenderCtx.personal`. The catch-all route then doesn't cache
   the page (`private, no-store`); only pages whose own entry is members-only (`PageResult.locked`) and
   one visitor's `?order=`, `?tickets=`, `?donation=` or `?plan=` answers (`keepOutOfSearch`) get
-  `X-Robots-Tag: noindex` and, for a visitor with a
+  `X-Robots-Tag: noindex`; an address carrying a token (`?order=`, `?donation=`, `?plan=`, `?form_payment=`, a
+  signed mailing link or a password or confirmation token; `carriesToken`) gets `Referrer-Policy: same-origin`
+  and no code snippets, so the token reaches no other site; and, for a visitor with a
   sign-in cookie, renders it again as them
   (`asViewer`: `viewerOf` in `src/lib/members/viewer.ts` looks the session up (`sessionUser`,
   `src/lib/auth`) and reads the profile and membership as the server; the second render's loader scope carries them,
@@ -1295,7 +1313,9 @@ member (`renderRequest` drops the viewer's membership), and the editor offers no
   both.
   Endpoints in `src/pages/api/members/`: `login` (back to a `next` path on the site; an address not yet
   confirmed is refused and sent a new link), `signup` (an account and a membership, emailing the site's
-  admin address), `logout`, `forgot` and `password` (a token's, which signs them in, or the signed-in
+  admin address; at most 5 an hour per visitor and 50 in all, `maySignUp`; an address that already has an
+  account gets the same answer as a new one and its owner a short email saying someone tried, so the form
+  doesn't say which addresses have accounts), `logout`, `forgot` and `password` (a token's, which signs them in, or the signed-in
   member's); `me` answers the **Member sign-in link** block (`member-link`), whose label
   `public/assets/js/member-link.js` switches in the browser, so pages with it stay cached. Invitations
   and password links (see Editor) land on `/account/?view=password&token=`, where the block shows the
@@ -1307,7 +1327,8 @@ member (`renderRequest` drops the viewer's membership), and the editor offers no
   with another person's address and a password of their own never gets that account confirmed when the
   other person opens the link. A visitor already signed in as that account is confirmed and carries on;
   with another account signed in nothing is confirmed and the page says to sign out first. With it off
-  they are signed in at once.
+  they are signed in at once. Confirmation emails (and the sign-up form's note to an address that has an
+  account) go to one address at most 3 times an hour, whoever asks (`mayConfirm`, `sendConfirmation`).
 - **Members screen** (`/admin/members/`, admins; `POST /api/admin/members`): members by status (waiting
   for approval first), each one's name, level, status, expiry and notes; Approve, Resend invitation (to someone invited who hasn't set a password), Send password link,
   Remove (the membership, and the account unless it edits the site), and Add a member (an existing
@@ -1357,7 +1378,9 @@ never subscribes anyone again); the settings are, with the others. Migration `*_
   addresses erased, bounced or complained, never mailed again without a confirmed sign-up); `campaigns`,
   `campaign_batches`, `campaign_sends`, `campaign_links`, `link_clicks`, `mail_events`, `mailgun_tokens`,
   `digests`, `mail_segments`; contacts' `tags` (lowercased, `cleanTags`) and `attributes` (fields to
-  segment by, keys from `fieldKey`). Editors read; admins change lists and contacts; editors write segments; editors write campaigns only as drafts and
+  segment by, keys from `fieldKey`). Editors read; admins change lists and contacts; editors make segments (changed through the segments
+  API); editors write campaigns only as drafts, never the columns sending writes (`SENT_COLUMNS`: the frozen
+  email, its claim and dates), and
   digests only while off (`src/lib/db/policies.ts`), and the send routes check the role too. `mail_audience` (a campaign's
   recipients: subscribed, on any of its lists, not suppressed, optionally only active members of some
   levels or only non-members, matched by address), `mail_still_subscribed`, `mail_claim`,
@@ -1371,7 +1394,8 @@ never subscribes anyone again); the settings are, with the others. Migration `*_
   them (`mail_rule`). The editor shows who matches now (subscribed, on any list) with a count. A segment
   a campaign or digest names can't be deleted, and only admins change its rules while a campaign that is
   scheduled, in review, sending or paused, or a digest that is on, uses it, so no audience widens on its
-  own.
+  own. Editors only make segments through the query layer; changes and deletes go through
+  `/api/admin/mailing/segments`, which checks that and writes as the server.
 - **Tags and fields**: set on a contact's page (the site's fields as inputs of their type, `cf_<key>`;
   other fields as key and value); Add a contact takes first and last name and tags; an import reads
   `first name`/`last name` (or `name`, split), its `tags` column (separated by `;` or `|`) tags each
@@ -1404,7 +1428,9 @@ never subscribes anyone again); the settings are, with the others. Migration `*_
   subscription the signed link (`?t=`, `?confirm=`) is for, or the signed-in visitor's; it loads through
   a server hook (`src/render/hooks.ts`, registered by `src/lib/mailing/page-data.ts`, which the
   middleware imports) because the render code also runs in the editor's browser bundle. Its pages are
-  never cached. `/api/mail/preferences` saves lists (resubscribing an unsubscribed address, never a
+  never cached. The Subscribe and Email preferences blocks show an error only as a code's fixed words
+  (`?subscribe_error=<code>`, `?error=<code>`; `MAIL_ERRORS`, `mailErrorCode` in
+  `src/lib/mailing/messages.ts`), so a link can't put text on them. `/api/mail/preferences` saves lists (resubscribing an unsubscribed address, never a
   bounced or complained one); `/api/mail/unsubscribe` takes the page's button and mail apps' one-click
   POST (RFC 8058, `List-Unsubscribe=One-Click`), from anywhere: Astro's `security.checkOrigin` is off and
   the middleware does the same check, except for that route.
@@ -1448,8 +1474,9 @@ never subscribes anyone again); the settings are, with the others. Migration `*_
   links are made without a request (`mailOriginProblem`; sends, schedules, approvals and tests are
   refused without it). `startSending` claims the campaign (`mail_claim`, a
   token) and puts it on the jobs queue (`src/lib/jobs.ts`; in-process without one). A run
-  freezes the campaign first (its HTML and text, tracked links, every recipient in `campaign_sends`, in
-  batches of up to 1,000), then per batch re-checks who is still subscribed (the rest `dropped`), marks
+  freezes the campaign first, whenever it has no batches yet (its HTML and text, tracked links, every
+  recipient in `campaign_sends`, in batches of up to 1,000; sending, scheduling or approving a campaign
+  that hasn't started clears what a draft held of a send, `unsent`), then per batch re-checks who is still subscribed (the rest `dropped`), marks
   it `attempting` and posts it to `/v3/<domain>/messages` with each address's variables, the tags
   `campaign-<id>` and `batch-<id>`, `v:campaign_id`, opens tracked by Mailgun (clicks by the site) and
   `List-Unsubscribe` / `List-Unsubscribe-Post` headers. 429 and 5xx back off (2, 4, 8, 16s), then wait
@@ -1487,7 +1514,8 @@ never subscribes anyone again); the settings are, with the others. Migration `*_
   that is sending, and digests, and emails the admins; an admin resumes it on the Mailing screen.
 - **Link tracking** (`src/lib/mailing/tracking.ts`, `clicks.ts`): each web link becomes
   `/m/c/<link>/<recipient token>`, which records the click and redirects to the link's stored address
-  (never one from the request; HEAD too, never cached); one hidden link per email is followed only by
+  (never one from the request; HEAD too, never cached; a link of a campaign that never started sending is
+  Not found, and a token that isn't a recipient's of that campaign is sent on without a click recorded); one hidden link per email is followed only by
   machines. Links to the site itself get `#mc=<signed click id>`, and `public/assets/js/mail-seen.js`
   (on every page while Mailing is on) reports the visitor's first interaction (`POST /api/mail/seen`),
   which makes the click a person's. A send's clicks are judged together, again with each new click or
@@ -1573,8 +1601,11 @@ answer 404.
   a country code, a US state's code), works out the totals (`cartTotals`, Stripe Tax only while Stripe
   takes the payment, `taxInForce`) and makes the order with `shop_order_create`, which inserts it only if
   every counted line has that many left (on hand less unexpired holds and paid orders not yet taken off)
-  and the buyer has fewer than 5 unpaid orders in an hour by email and by address, in the one statement;
-  30 orders a minute in all. The order keeps a copy of its lines (`lines`: title, options, SKU, unit
+  and the buyer has fewer than 5 unpaid orders in an hour by email and by address and holds at most
+  `BUYER_HELD_UNITS` (200) units of counted lines in unexpired unpaid orders, this one's included, by email
+  and by address (refused as `held`, the buyer told `limit`), in the one statement. Before anything is
+  priced, one address starts at most `ADDRESS_PER_MINUTE` (5) orders a minute, then the shop takes 30 a
+  minute in all (`busy`). The order keeps a copy of its lines (`lines`: title, options, SKU, unit
   price, quantity, total, discount and tax shares, `track`, `restocked`), the option chosen (`shipping`),
   the address for a shipped one, the totals and `tax_by` (`site`, or `stripe`, whose tax is recorded when
   paid). Then the provider's checkout with the lines, shipping and tax as items (Stripe Tax: automatic tax
@@ -1632,7 +1663,8 @@ answer 404.
   street in one case and spacing, so checkout charges what the cart showed; the oldest go past 500). A
   cart's new lookups are limited per visitor and in all, in each running copy of the Worker
   (`mayLookUp`: 30 per visitor, by address or IPv6 /64, and 300 in all, in 10 minutes); past them the
-  visitor gets no carrier rates for a while, and checkout isn't limited. The cart keeps the buyer's focus
+  visitor gets no carrier rates for a while. Checkout counts too (its buyer's address), but rates the cart
+  looked up come from the cache, which counts nothing. The cart keeps the buyer's focus
   and cursor across the re-price (`data-co`), and the ZIP is needed only for an order that is posted. The order keeps the option (`shipping.carrier`, `service`) and each
   shipped line's `weight`. An order's page (editors) lists the label rates (`labelRates`, the buyer's
   service marked) and buys one (`buyLabel`: the order claimed first, a label marked as being bought set only
@@ -1716,8 +1748,13 @@ answer 404.
   `/api/admin/shop/discounts`, cleaned by `cleanDiscount`, which doesn't clear the page cache). One per order: the code typed when the cart
   fits it (`applyDiscount` says why not: dates, minimum, nothing it applies to), else the automatic one
   that saves the most, shipping included (`pickDiscount`). `discountCandidates` finds them for the buyer:
-  the code's (unknown, not running, members only, used up, or already used by that email) or the
-  automatic ones they may take; uses are paid orders and unexpired holds. The quote takes `code` and
+  the code's or the automatic ones they may take. A code unknown, not running, members only, used up or
+  already used by that email gets one answer (`CODE_REFUSED`, "That code can’t be used."), so the answer
+  tells nothing of which codes exist; the reasons that depend on the cart (minimum, nothing it applies to)
+  are given only for a code the buyer may use. Codes tried are counted per visitor's address
+  (`verifications` rows, `attempt:discount-code:<hash>`): `CODE_TRIES` (20) different codes that can't be
+  used in 10 minutes, the same code again (the cart pricing itself again) not counted anew and a code that
+  works not at all; past them no code is looked up (`CODE_TOO_MANY`), in the quote and at checkout; uses are paid orders and unexpired holds. The quote takes `code` and
   answers `discount` and `discountProblem`; checkout refuses a code that doesn't fit (`error: 'discount'`)
   and `shop_order_create` counts the uses and the email's again in the statement that makes the order
   (`p_limits.discount`; a use taken meanwhile answers `{ ok: false, discount }`). The discount is spread
@@ -1818,8 +1855,9 @@ at Stripe) are still recorded. A gift gives no membership.
   (cached with it). `/donate/` (`DONATE_PATH`) is a built-in page with a Donate block unless a page has
   that address; monthly receipts link there.
 - **Checkout** (`src/lib/donations/donations.ts`): the amount checked against the minimum and
-  `MAX_GIFT`, 30 checkouts started a minute in all (unpaid ones: monthly payments and gifts already
-  through don't count) and 5 unpaid an hour per email and per address; a one-time gift
+  `MAX_GIFT`, `ADDRESS_PER_MINUTE` (5) checkouts started a minute per address and then 30 in all (unpaid
+  ones: monthly payments and gifts already through don't count), and 5 unpaid an hour per email and per
+  address; a one-time gift
   through `Provider.create` (the gift and the fee as items), a monthly one through
   `createSubscriptionCheckout` (`src/lib/payments/stripe.ts`: Checkout in subscription mode, a monthly
   price made inline) with an incomplete plan. `/api/donations/return?d=<token>` asks the provider and
@@ -1915,17 +1953,26 @@ Better Auth's instance is shared between requests only once its context is ready
 `src/lib/once-ready.ts`): workerd settles a promise only in the request that made it, so a request that
 ended while making it would otherwise leave sign-in failing until the Worker's instance was replaced.
 Every account has a profile, made with it (`databaseHooks`); sign-ins set `users.last_sign_in_at`.
-Failed sign-ins are limited to 10 per address and 30 per visitor in 15 minutes, and password links to 3
-per address and 20 per visitor an hour (`src/lib/auth/attempts.ts`, rows in `verifications`). Each try
+Failed sign-ins are limited to 10 per address from one network (IPv4 /24, IPv6 /64), 100 per address from
+all of them and 30 per visitor in 15 minutes, and password links to 3 per address from one network, 10 per
+address and 20 per visitor an hour (`src/lib/auth/attempts.ts`, rows in `verifications`), so someone
+guessing from elsewhere can't keep an account's owner out. Each try
 is counted before the password is checked (`takeAttempt`: its row in, then the count, out again when
 over), and a right password takes it back (`attemptWorked`), so tries sent at the same time can't all pass
-the limit; share link passwords are counted the same way. Over a limit sign-in says to try again later, and a password link request answers as usual and sends nothing.
+the limit; share link passwords are counted the same way (20 per link from one network, 60 per link, 10 per
+visitor in 15 minutes). Over a limit sign-in says to try again later, and a password link request answers as usual and sends nothing.
+A sign-in for an address with no account, or one without a password, still checks the password against a
+hash of nothing (made once per instance), so the answer takes as long and doesn't say which addresses have
+accounts. The sign-in, set-password and setup pages and the Member account and sign-up blocks show an
+error only as a code's fixed words (`?error=<code>`, `AUTH_MESSAGES` in `src/lib/auth/messages.ts`), so a
+link can't put text of its own on them.
 Setting a password from a link ends the account's other sessions. Passwords are scrypt; older bcrypt ones
 (accounts brought over from a site's earlier host) are checked as such and rehashed on the next sign-in. Editors and admins sign in at `/admin/login/` (`/api/auth/login`); a password
 link (Forgot password, `/api/auth/forgot`) and an opened invitation both lead to
 `/admin/set-password/?token=` (a one-time token, an hour; members: the account page), where setting the
-password confirms the address, spends any invitation and signs in. Without SMTP a visitor's own request
-gets the same answer and the link is only logged; admins are shown the link to pass on.
+password confirms the address, spends any invitation and signs in. Without mail set up (no Email Service,
+no SMTP) a visitor's own request gets the same answer and the link is only logged; a send that fails is
+logged without the link (`sendLinkQuietly`); admins are shown the link to pass on.
 
 **The first admin** (`src/lib/admin/first-run.ts`, `/admin/setup/`, POST `/api/auth/setup`): while no profile
 is an admin (`needsFirstAdmin`), the sign-in page sends visitors to a form that makes one (name, email, a
@@ -2000,6 +2047,12 @@ the menu (and over the Section dropdown on phones, listing what it finds), narro
 whose label, keywords (`SettingsSection.keywords`) or settings' own words have every word typed
 (`sectionMatches`, ignoring case and accents; a panel's words are read from the page, leaving out the choices
 in its lists and what is typed in its fields, `panelText`); Enter opens the first, Escape clears it.
+
+Admin screens that a form post sends back with a message (Users, Members, Mailing Lists and a contact's
+page, Taxonomies, the content list's bulk actions) show it only when the endpoint signed it
+(`flashParams`, `setFlash`, `readFlash` in `src/lib/admin/flash.ts`: an HMAC keyed from `AUTH_SECRET` over
+its kind and words, `sig`), since the message can name an address or carry a link to pass on; a link with
+words of its own shows nothing.
 
 Every admin page (`src/layouts/AdminTheme.astro`) stops the scroll wheel changing a focused number field, which
 would otherwise set it (from empty, to its minimum) as the page scrolls. It also puts the admin's own confirm, message and
@@ -2112,8 +2165,8 @@ takes more, so local runs don't show these): a row's `json_object` has 16 column
   Previews render as the editor with no scope.
 - A signed-in person's (`locals.db`, set by the middleware: `sessionDb`) follows the policies in
   `src/lib/db/policies.ts`, the database's row security as it was: editors read every table and write
-  content, media, forms, templates, compose, segments and shop stock; admins also write settings, redirects, lists,
-  contacts and members; ticket orders and waitlists change only through the server; editors save
+  content, media, forms, templates, compose and shop stock, and make segments; admins also write settings, redirects, lists,
+  contacts, members and segments; ticket orders and waitlists change only through the server; editors save
   campaigns only as drafts, change digests only while off and change their
   own profile but not its role; anyone else gets nothing. Reads a role may not make return no rows;
   refused inserts, and writes whose rows fail a check, are errors and write nothing.
@@ -2163,6 +2216,10 @@ only add; one that switches block types or settings goes out with `npm run deplo
   `site-noindex` integration adds to the built `_headers` when `wrangler.jsonc`'s `vars` (or the build's
   environment) set it, so set it there, not only in the dashboard. Cached pages keep the header they were
   cached with until they refresh: after changing it, clear the page cache (any admin save does).
+- Only the site frames its pages (clickjacking): every HTML answer gets `Content-Security-Policy:
+  frame-ancestors 'self'` (added to a policy it has, unless that names its own) and `X-Frame-Options:
+  SAMEORIGIN` (`frameGuard`, `src/lib/frame-guard.ts`, from the middleware), and static files the same from
+  `public/_headers`. The editor's canvas, previews and builders frame the site's own pages, which 'self' allows.
 
 ### Connections
 
@@ -2226,6 +2283,11 @@ A public copy of a site where anyone can try the editor (`src/lib/demo/`), on wh
   invitation emails the demo's owners (`notifyOwners`: the address, when and the visitor's country; to
   `DEMO_NOTIFY_EMAIL`, else every admin's address), a `Mail.owner` email that goes out on a demo. The page
   shows the answer by code (`?demo=sent|limit|bad|check`, `DEMO_INVITE_MESSAGES`).
+- **People's details**: editors (every visitor) read none of the tables holding what other visitors gave
+  (`DEMO_PRIVATE` in `src/lib/db/policies.ts`: form submissions, contacts and their lists, members, orders
+  and their history, donations, ticket orders and waitlists, comments, campaign sends, clicks, Mailgun's
+  events, the email log), through the query layer or the admin's screens, which show them empty; admins read
+  all. The comments API shows an editor only their own.
 - **Off**: Stripe, Square, Shippo and Mailgun keys are never read (`env()` skips `DEMO_OFF_KEYS`, wherever
   they are set), and Settings > Connections refuses them; only account emails go out (`sendMail` logs the
   rest as not sent, via `demo`); uploads are images only (JPEG, PNG, WebP, GIF, AVIF) up to `DEMO_IMAGE_MB`
@@ -2239,14 +2301,15 @@ A public copy of a site where anyone can try the editor (`src/lib/demo/`), on wh
   `style` without `url()` and the like, `title`, `lang`, `dir`), links and images to web, mail, phone or
   site addresses (`safeUrl`; a new tab's link gets `noopener`), and the text of unknown tags; script-carrying
   elements go with their content, every other attribute and comments go; a setting naming an address (`href`,
-  `url`, `src`, `link`...) that would run script is blanked. So whatever is stored, by whatever path, renders
+  `url`, `src`, `link`...) that would run script, read with its character references decoded, is blanked. So whatever is stored, by whatever path, renders
   without script, on the site, in previews and in the editor's canvas.
 - **The guard** (`demoGuard`, `src/lib/demo/guard.ts`, from the middleware for every signed-in visitor's
   write and for guests' comments): Claude's routes (`CLAUDE_PATHS`) answer each account
   `DEMO_CLAUDE_TURNS` (10) times a day and the demo `DEMO_CLAUDE_DAILY` (150), past which they answer 429;
   every string a write carries is refused with 422 when it holds markup that runs script (`unsafeMarkup`:
   script-carrying tags, an `on…=` handler anywhere (a `>` in a quoted value doesn't end a tag), script
-  addresses, character references decoded first) or an offensive word. The body is read whatever its
+  addresses, character references decoded first, with any number of leading zeros and again until nothing
+  changes) or an offensive word. The body is read whatever its
   Content-Type says, since the routes parse JSON regardless (`readBody`: the raw text, its JSON decoded, its
   fields as a form and a multipart form's), a body that can't be read is refused (400), and only the upload
   itself (POST `/api/admin/media`) goes unread. Claude answers with `DEMO_MODEL` (Claude Haiku 5.5, or
