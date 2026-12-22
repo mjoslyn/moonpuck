@@ -23,7 +23,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
       { name: 'campaign', description: 'The campaign as asked.', input_schema: campaignSchema(types, events) },
       `${campaignOutline(campaign)}\n\nWhat the editor wants:\n${brief}`,
       12000,
-      { model: env('ANTHROPIC_MODEL') || 'claude-sonnet-5-5', facts: 'Don\'t invent facts the editor didn\'t give (prices, dates, places, names).' },
+      { model: env('ANTHROPIC_MODEL') || 'claude-sonnet-5-6', facts: 'Don\'t invent facts the editor didn\'t give (prices, dates, places, names).' },
     );
     const tpl = await defaultTemplate(locals.db, 'campaign').catch(() => null);
     const out = applyCampaign(answer, campaign.design, types.map((t) => t.type), tpl?.design?.root?.props ?? {});

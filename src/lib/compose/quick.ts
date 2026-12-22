@@ -1,7 +1,7 @@
 // One short Claude call that answers in a fixed shape: the Compose buttons of the SEO section, the
 // excerpt, a term or taxonomy, and an image's alt text (in the media library, with the image). ANTHROPIC_SEO_MODEL (default Haiku 4.5, which is quick). The answer comes as
 // JSON in the shape's schema (structured outputs, output_config.format), not a forced tool call: newer
-// models (Claude Sonnet 5.5, Opus 5.5, Fable 5.1) refuse tool_choice "tool".
+// models (Claude Sonnet 5.5 and 5.6, Opus 5.5 and 5.6, Fable 5.1) refuse tool_choice "tool".
 import type Anthropic from '@anthropic-ai/sdk';
 import { site } from '../site';
 import { claudeClient, env, NO_KEY } from './client';
@@ -32,6 +32,8 @@ export function outputSchema(schema: unknown): unknown {
 export function quickAnswer<T>(res: Pick<Anthropic.Message, 'content' | 'stop_reason'>): T {
   if (res.stop_reason === 'refusal') throw new QuickError('Claude declined to write this. Try different notes, or write it yourself.', 502);
   if (res.stop_reason === 'max_tokens') throw new QuickError('The answer was cut off. Try again.', 502);
+  // Claude Opus 5.6 and Sonnet 5.6 can stop without matching the schema: the answer is discarded.
+  if ((res.stop_reason as string) === 'schema_enforcement_failed') throw new QuickError('Claude couldn\'t give its answer in the right shape. Try again.', 502);
   const text = res.content.map((c) => (c.type === 'text' ? c.text : '')).join('').trim();
   try {
     return JSON.parse(text) as T;

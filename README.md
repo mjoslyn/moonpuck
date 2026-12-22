@@ -98,7 +98,7 @@ environment variables (`.env.example`). These win over saved ones.
 - **Theme.** Settings > Theme starts from the site's code (`theme` in `src/site/render.ts`). A theme
   saved there replaces it: colors, fonts, sizes, spacing, widths, the logo, and the admin screens' look.
 - **Compose.** Connect Claude under Settings > Connections, or set `ANTHROPIC_API_KEY` (and optionally
-  `ANTHROPIC_MODEL`, default claude-sonnet-5-5) and restart the dev server.
+  `ANTHROPIC_MODEL`, default claude-sonnet-5-6) and restart the dev server.
 - **Email** (form notifications, ticket emails, account emails and mailing-list confirmations, but
   not campaigns, which go through Mailgun). On the deployed site, mail goes through Cloudflare Email
   Service. To set it up, add

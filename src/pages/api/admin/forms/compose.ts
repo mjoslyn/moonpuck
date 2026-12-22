@@ -31,7 +31,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
       { name: 'form', description: 'The form as asked.', input_schema: composeSchema(parts) },
       `${formOutline(def, notifications)}${brief ? `\n\nWhat the editor wants:\n${brief}` : ''}`,
       16000,
-      { model: env('ANTHROPIC_MODEL') || 'claude-sonnet-5-5', facts: 'Don\'t invent facts the editor didn\'t give (prices, dates, places, how soon someone will reply).' },
+      { model: env('ANTHROPIC_MODEL') || 'claude-sonnet-5-6', facts: 'Don\'t invent facts the editor didn\'t give (prices, dates, places, how soon someone will reply).' },
     );
     const tpl = parts.includes('notifications') ? await defaultTemplate(locals.db, 'form').catch(() => null) : null;
     const applied = applyComposed(def, notifications, answer, tpl?.design?.root?.props ?? {});

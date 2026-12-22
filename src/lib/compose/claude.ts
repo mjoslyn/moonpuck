@@ -18,7 +18,7 @@ type Block = Anthropic.Messages.ContentBlockParam;
 import { claudeClient, env, NO_KEY } from './client';
 export { env };
 /** The model Compose builds with: ANTHROPIC_MODEL, else Claude Sonnet 5.5 (a demo's is Claude Haiku 5.5, src/lib/env.ts). Read when a turn runs. */
-export const composeModel = () => env('ANTHROPIC_MODEL') || 'claude-sonnet-5-5';
+export const composeModel = () => env('ANTHROPIC_MODEL') || 'claude-sonnet-5-6';
 
 export interface UserTurn {
   role: 'user';

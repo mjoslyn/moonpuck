@@ -812,7 +812,7 @@ being edited, kept with Save & apply. A template's conversation is keyed by it
 (`compose_sessions.template`, `<kind>:<slug>`), never makes a draft entry, and has no `update_fields`
 (`composeTools`). Needs
 `ANTHROPIC_API_KEY` (Settings > Connections, or the environment; optional `ANTHROPIC_MODEL`, default
-claude-sonnet-5-5).
+claude-sonnet-5-6).
 
 A turn runs as a job (`src/lib/compose/job.ts`, table `compose_jobs`) because a build takes 30-90s or
 more: `POST /api/admin/compose` reads the materials, queues the turn and puts `{ jobId, token }` on the
