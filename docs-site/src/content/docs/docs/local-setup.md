@@ -56,7 +56,7 @@ npx astro dev
 ### Compose
 
 Connect Claude under Settings > Connections, or set `ANTHROPIC_API_KEY` (and optionally
-`ANTHROPIC_MODEL`, default `claude-sonnet-5-5`) and restart the dev server. See [Compose](../../features/compose/).
+`ANTHROPIC_MODEL`, default `claude-sonnet-5-6`) and restart the dev server. See [Compose](../../features/compose/).
 
 ### Email
 

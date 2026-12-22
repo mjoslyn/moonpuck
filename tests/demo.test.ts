@@ -119,8 +119,8 @@ describe('what a demo keeps off', () => {
     delete process.env.ANTHROPIC_API_KEY;
   });
   it('answers with Claude Haiku 5.5, Compose and quick asks alike', () => {
-    process.env.ANTHROPIC_MODEL = 'claude-opus-5-5';
-    expect(env('ANTHROPIC_MODEL')).toBe('claude-opus-5-5');
+    process.env.ANTHROPIC_MODEL = 'claude-opus-5-6';
+    expect(env('ANTHROPIC_MODEL')).toBe('claude-opus-5-6');
     on();
     expect(env('ANTHROPIC_MODEL')).toBe('claude-haiku-5-5');
     expect(env('ANTHROPIC_SEO_MODEL')).toBe('claude-haiku-5-5');

@@ -38,6 +38,7 @@ describe('quickAnswer', () => {
   it('says why there is no answer', () => {
     expect(() => quickAnswer({ stop_reason: 'refusal', content: [] })).toThrow(/declined/);
     expect(() => quickAnswer({ stop_reason: 'max_tokens', content: [text('{"alt":"A re')] })).toThrow(/cut off/);
+    expect(() => quickAnswer({ stop_reason: 'schema_enforcement_failed' as any, content: [text('{"alt":1}')] })).toThrow(/right shape/);
     expect(() => quickAnswer({ stop_reason: 'end_turn', content: [text('not json')] })).toThrow(QuickError);
   });
 });
